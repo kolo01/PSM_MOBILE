@@ -16,11 +16,11 @@
       "supportsTablet": true,
       "bundleIdentifier": "ci.psm.mobile",
       "developmentTeam": "P534537N35",
-      "buildNumber": "9"
+      "buildNumber": "10"
     },
     "android": {
       "package": "ci.psm.mobile",
-      "versionCode": 9,
+      "versionCode": 10,
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/icon.png"
