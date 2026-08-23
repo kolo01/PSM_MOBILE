@@ -110,6 +110,11 @@ export default function AssurancesScreen() {
                 <Text style={styles.cardMetaSmall}>Bénéficiaires : {a.beneficiaires.join(", ")}</Text>
               )}
               <Text style={styles.cardMetaSmall}>Contact : {a.contactTel}</Text>
+              {a.validatedBy ? (
+                <Badge variant="success" label={`Validé par ${a.validatedBy}`} />
+              ) : (
+                <Badge variant="outline" label="Auto-déclaré — non validé" />
+              )}
             </View>
           );
         })}

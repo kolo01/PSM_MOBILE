@@ -107,7 +107,8 @@ export default function VaccinationsScreen() {
               {v.lot && <Text style={styles.cardMetaSmall}>Lot {v.lot}</Text>}
               <View style={styles.badgeRow}>
                 {status && <Badge variant={status.variant} label={status.label} />}
-                {v.imported && <Badge variant="warning" label="Document importé" />}
+                {v.autoDeclare && !v.validatedBy && <Badge variant="warning" label="Auto-déclaré" />}
+                {v.validatedBy && <Badge variant="success" label={`Validé par ${v.validatedBy}`} />}
               </View>
             </View>
           );

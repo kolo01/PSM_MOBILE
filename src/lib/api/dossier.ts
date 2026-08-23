@@ -350,7 +350,7 @@ export interface Vaccin {
   professionnel?: string;
   etablissement?: string;
   rappel?: string;
-  imported: boolean;
+  autoDeclare: boolean;
   validatedBy?: string;
   validatedDate?: string;
   createdAt: string;
@@ -407,6 +407,8 @@ export interface Assurance {
   agence?: string;
   beneficiaires: string[];
   masquePour: string[];
+  validatedBy?: string;
+  validatedDate?: string;
   createdAt: string;
 }
 
