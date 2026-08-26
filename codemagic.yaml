@@ -16,7 +16,7 @@ workflows:
         bundle_identifier: ci.psm.mobile
     scripts:
       - name: Installer les dépendances npm
-        script: npm install
+        script: npm install --legacy-peer-deps
 
       - name: Générer le code natif iOS (Expo Prebuild)
         script: npx expo prebuild --platform ios --clean
@@ -57,7 +57,7 @@ workflows:
         - psm_keystore
     scripts:
       - name: Installer les dépendances npm
-        script: npm install
+        script: npm install --legacy-peer-deps
 
       - name: Générer le code natif Android (Expo Prebuild)
         script: npx expo prebuild --platform android --clean
