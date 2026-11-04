@@ -2,6 +2,11 @@ import { apiFetch, ApiError } from "@/lib/api-client";
 
 // ---------- Consultations ----------
 
+export interface PieceJointe {
+  filename: string;
+  fileUrl: string;
+}
+
 export interface Consultation {
   id: string;
   patientId: string;
@@ -13,6 +18,12 @@ export interface Consultation {
   diagnostic: string;
   conduite: string;
   ordonnance?: string[];
+  anamnese?: string;
+  examenClinique?: string;
+  diagnosticsSecondaires?: string[];
+  /** Absent des réponses adressées au patient — voir ConsultationsController côté API. */
+  notesInternes?: string;
+  piecesJointes?: PieceJointe[];
   signature: string;
   createdAt: string;
 }
@@ -43,14 +54,17 @@ export const ordonnancesApi = {
 // ---------- Consentements ----------
 
 export type ConsentType = "ponctuel" | "suivi" | "urgence" | "protocole";
-export type ConsentStatut = "actif" | "revoque" | "expire";
+export type ConsentStatut = "actif" | "en_attente" | "revoque" | "expire";
 
 export interface Consent {
   id: string;
   patientId: string;
-  beneficiaire: string;
-  role: string;
-  etablissement: string;
+  beneficiaireEmail: string;
+  proId?: string;
+  /** Renseignés uniquement une fois le compte pro rattaché (proId non nul). */
+  beneficiaire?: string;
+  role?: string;
+  etablissement?: string;
   type: ConsentType;
   sections: string[];
   dateDebut: string;
@@ -59,8 +73,20 @@ export interface Consent {
   createdAt: string;
 }
 
+export interface CreateConsentPayload {
+  beneficiaireEmail: string;
+  type: ConsentType;
+  sections: string[];
+  dateDebut: string;
+  dateFin: string;
+}
+
 export const consentsApi = {
   list: (patientId: string): Promise<Consent[]> => apiFetch(`/patients/${patientId}/consents`),
+  create: (patientId: string, dto: CreateConsentPayload): Promise<Consent> =>
+    apiFetch(`/patients/${patientId}/consents`, { method: "POST", body: JSON.stringify(dto) }),
+  revoke: (patientId: string, id: string): Promise<Consent> =>
+    apiFetch(`/patients/${patientId}/consents/${id}/revoke`, { method: "PATCH" }),
 };
 
 // ---------- Protocoles & mesures (utilisé par le graphique tension du dashboard) ----------
@@ -84,13 +110,27 @@ export interface Protocol {
   datePrescription: string;
   seuilMin?: number;
   seuilMax?: number;
+  instructions?: string;
+  duree?: string;
+  rappelsSms: boolean;
   statut: "actif" | "termine";
   mesures: Mesure[];
   createdAt: string;
 }
 
+export interface CreateMesurePayload {
+  date: string;
+  valeur: number;
+  unite: string;
+}
+
 export const protocolsApi = {
   list: (patientId: string): Promise<Protocol[]> => apiFetch(`/patients/${patientId}/protocols`),
+  addMesure: (patientId: string, id: string, dto: CreateMesurePayload): Promise<Mesure> =>
+    apiFetch(`/patients/${patientId}/protocols/${id}/mesures`, {
+      method: "POST",
+      body: JSON.stringify(dto),
+    }),
 };
 
 // ---------- Documents importés ----------
@@ -198,6 +238,7 @@ export interface Rdv {
   professionnel: string;
   specialite: string;
   etablissement: string;
+  motif?: string;
   type: RdvType;
   statut: RdvStatut;
   lien?: string;
@@ -311,20 +352,40 @@ export type VitalKey =
   | "fr"
   | "perimetre_cranien";
 
+export type VitalDataSource = "pro" | "iot" | "patient";
+
 export interface VitalReading {
   id: string;
   patientId: string;
   key: VitalKey;
   date: string;
   valeur: number;
-  source: "pro" | "iot" | "patient";
+  source: VitalDataSource;
   auteur?: string;
   createdAt: string;
 }
 
+export interface VitalCatalogEntry {
+  key: VitalKey;
+  label: string;
+  unite: string;
+  loinc: string;
+  source: VitalDataSource;
+  proOnly?: boolean;
+  computed?: boolean;
+  normMin?: number;
+  normMax?: number;
+}
+
 export const vitalsApi = {
+  catalog: (): Promise<VitalCatalogEntry[]> => apiFetch("/vitals-catalog"),
   list: (patientId: string, key?: VitalKey): Promise<VitalReading[]> =>
     apiFetch(`/patients/${patientId}/vitals${key ? `?key=${key}` : ""}`),
+  create: (
+    patientId: string,
+    dto: { key: VitalKey; date: string; valeur: number },
+  ): Promise<VitalReading> =>
+    apiFetch(`/patients/${patientId}/vitals`, { method: "POST", body: JSON.stringify(dto) }),
 };
 
 // ---------- Vaccinations ----------
@@ -449,4 +510,142 @@ export interface AuditLogEntry {
 
 export const journalApi = {
   list: (patientId: string): Promise<AuditLogEntry[]> => apiFetch(`/patients/${patientId}/journal`),
+};
+
+// ---------- Famille ----------
+
+export type FamilyRelation = "Enfant" | "Parent" | "Conjoint";
+export type FamilyRole = "tuteur" | "aidant" | "urgence";
+
+export interface FamilyMember {
+  id: string;
+  patientId: string;
+  prenom: string;
+  nom: string;
+  relation: FamilyRelation;
+  role: FamilyRole;
+  dateNaissance: string;
+  statut: "actif" | "en_attente";
+  psmId?: string;
+  createdAt: string;
+}
+
+export interface CreateFamilyMemberPayload {
+  prenom: string;
+  nom: string;
+  relation: FamilyRelation;
+  role: FamilyRole;
+  dateNaissance: string;
+}
+
+export const familyApi = {
+  list: (patientId: string): Promise<FamilyMember[]> => apiFetch(`/patients/${patientId}/family`),
+  create: (patientId: string, dto: CreateFamilyMemberPayload): Promise<FamilyMember> =>
+    apiFetch(`/patients/${patientId}/family`, { method: "POST", body: JSON.stringify(dto) }),
+  remove: (patientId: string, id: string): Promise<void> =>
+    apiFetch(`/patients/${patientId}/family/${id}`, { method: "DELETE" }),
+};
+
+// ---------- Contacts d'urgence ----------
+
+export interface ContactUrgence {
+  id: string;
+  patientId: string;
+  prenom: string;
+  nom: string;
+  lien: string;
+  tel: string;
+  tel2?: string;
+  email?: string;
+  visibilite: "tous_soignants" | "urgence_uniquement";
+  createdAt: string;
+}
+
+export interface CreateContactUrgencePayload {
+  prenom: string;
+  nom: string;
+  lien: string;
+  tel: string;
+  tel2?: string;
+  email?: string;
+  visibilite?: "tous_soignants" | "urgence_uniquement";
+}
+
+export const emergencyContactsApi = {
+  list: (patientId: string): Promise<ContactUrgence[]> =>
+    apiFetch(`/patients/${patientId}/contacts-urgence`),
+  create: (patientId: string, dto: CreateContactUrgencePayload): Promise<ContactUrgence> =>
+    apiFetch(`/patients/${patientId}/contacts-urgence`, { method: "POST", body: JSON.stringify(dto) }),
+  updateVisibilite: (
+    patientId: string,
+    id: string,
+    visibilite: ContactUrgence["visibilite"],
+  ): Promise<ContactUrgence> =>
+    apiFetch(`/patients/${patientId}/contacts-urgence/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ visibilite }),
+    }),
+  remove: (patientId: string, id: string): Promise<void> =>
+    apiFetch(`/patients/${patientId}/contacts-urgence/${id}`, { method: "DELETE" }),
+};
+
+// ---------- Médicaments auto-déclarés ----------
+
+export interface AutoDeclaredMedicament {
+  id: string;
+  patientId: string;
+  nom: string;
+  dosage: string;
+  motif?: string;
+  dateDebut: string;
+  dateFin?: string;
+  autoDeclare: boolean;
+  validatedBy?: string;
+  validatedDate?: string;
+  createdAt: string;
+}
+
+export interface CreateAutoDeclaredMedicamentPayload {
+  nom: string;
+  dosage: string;
+  motif?: string;
+  dateDebut: string;
+  dateFin?: string;
+}
+
+export const medicamentsApi = {
+  list: (patientId: string): Promise<AutoDeclaredMedicament[]> =>
+    apiFetch(`/patients/${patientId}/medicaments`),
+  create: (
+    patientId: string,
+    dto: CreateAutoDeclaredMedicamentPayload,
+  ): Promise<AutoDeclaredMedicament> =>
+    apiFetch(`/patients/${patientId}/medicaments`, { method: "POST", body: JSON.stringify(dto) }),
+};
+
+// ---------- Santé mentale (lecture seule côté patient) ----------
+
+export type EchelleSanteMentale = "PHQ-9" | "GAD-7" | "MADRS" | "GAF" | "Autre";
+export type TypeEntretienSanteMentale = "Initial" | "Suivi" | "Urgence psychiatrique" | "Crise";
+export type NiveauRisqueSanteMentale = "Faible" | "Modéré" | "Élevé";
+
+export interface EvaluationSanteMentale {
+  id: string;
+  patientId: string;
+  date: string;
+  source: "interne" | "externe";
+  professionnel?: string;
+  programmeNom?: string;
+  type: EchelleSanteMentale;
+  score?: number;
+  scoreMax?: number;
+  typeEntretien?: TypeEntretienSanteMentale;
+  niveauRisque?: NiveauRisqueSanteMentale;
+  notes?: string;
+  createdAt: string;
+}
+
+export const santeMentaleApi = {
+  list: (patientId: string): Promise<EvaluationSanteMentale[]> =>
+    apiFetch(`/patients/${patientId}/sante-mentale`),
 };

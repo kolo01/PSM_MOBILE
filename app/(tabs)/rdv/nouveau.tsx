@@ -12,7 +12,8 @@ import {
   Search,
   Video,
 } from "lucide-react-native";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { PressableScale } from "@/components/ui/pressable-scale";
 import { Button, Checkbox, RadioButton, Text, TextInput } from "react-native-paper";
 import Toast from "react-native-toast-message";
 import { Badge } from "@/components/ui/badge";
@@ -105,13 +106,13 @@ export default function NouveauRdvScreen() {
 
   return (
     <Screen>
-      <Pressable
+      <PressableScale
         style={styles.backRow}
         onPress={() => (step === 1 ? router.back() : setStep(step - 1))}
       >
         <ChevronLeft size={16} color={colors.mutedForeground} />
         <Text style={styles.backText}>Retour</Text>
-      </Pressable>
+      </PressableScale>
 
       <View style={styles.titleRow}>
         <CalendarDays size={22} color={colors.primary} />
@@ -222,7 +223,7 @@ export default function NouveauRdvScreen() {
               const Icon = CRENEAU_ICON[c.type];
               const active = creneauId === c.id;
               return (
-                <Pressable
+                <PressableScale
                   key={c.id}
                   onPress={() => setCreneauId(c.id)}
                   style={[styles.creneauItem, active && styles.creneauItemActive]}
@@ -236,7 +237,7 @@ export default function NouveauRdvScreen() {
                       {c.type} · {c.dureeMin} min
                     </Text>
                   </View>
-                </Pressable>
+                </PressableScale>
               );
             })}
           </View>
@@ -285,7 +286,7 @@ export default function NouveauRdvScreen() {
           <Text style={styles.label}>Moyen de paiement *</Text>
           <RadioButton.Group onValueChange={(v) => setMoyenPaiement(v as MoyenPaiement)} value={moyenPaiement}>
             {PAIEMENT_OPTIONS.map((opt) => (
-              <Pressable
+              <PressableScale
                 key={opt.value}
                 style={styles.radioRow}
                 onPress={() => setMoyenPaiement(opt.value)}
@@ -293,14 +294,14 @@ export default function NouveauRdvScreen() {
                 <RadioButton value={opt.value} color={colors.primary} />
                 <Text style={styles.flex1}>{opt.label}</Text>
                 {opt.value === "moov_money" && <Badge variant="secondary" label="Par défaut" />}
-              </Pressable>
+              </PressableScale>
             ))}
           </RadioButton.Group>
 
-          <Pressable style={styles.checkboxRow} onPress={() => setConfirmChecked((v) => !v)}>
+          <PressableScale style={styles.checkboxRow} onPress={() => setConfirmChecked((v) => !v)}>
             <Checkbox status={confirmChecked ? "checked" : "unchecked"} color={colors.primary} />
             <Text style={styles.flex1}>Je confirme ce rendez-vous</Text>
-          </Pressable>
+          </PressableScale>
 
           <Button
             mode="contained"

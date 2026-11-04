@@ -1,5 +1,7 @@
 import { useRouter } from "expo-router";
 import {
+  Activity,
+  Brain,
   ChevronRight,
   FlaskConical,
   History,
@@ -11,10 +13,10 @@ import {
   Syringe,
   User,
 } from "lucide-react-native";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { PressableScale } from "@/components/ui/pressable-scale";
 import { Button, Text } from "react-native-paper";
 import Toast from "react-native-toast-message";
-import { Badge } from "@/components/ui/badge";
 import { Screen } from "@/components/ui/screen";
 import { useAuth } from "@/auth/auth-context";
 import { usePatient } from "@/hooks/use-patient";
@@ -23,10 +25,13 @@ import { colors, radius, spacing } from "@/theme";
 const ACTIVE_SCREENS = [
   { icon: Pill, label: "Ordonnances", route: "/(tabs)/ordonnances" },
   { icon: FlaskConical, label: "Examens", route: "/(tabs)/examens" },
+  { icon: Activity, label: "Mon suivi", route: "/(tabs)/suivi" },
+  { icon: Brain, label: "Santé mentale", route: "/(tabs)/sante-mentale" },
   { icon: Salad, label: "Suivi & nutrition", route: "/(tabs)/nutrition" },
   { icon: Syringe, label: "Vaccinations", route: "/(tabs)/vaccinations" },
   { icon: Shield, label: "Assurances", route: "/(tabs)/assurances" },
   { icon: History, label: "Journal", route: "/(tabs)/journal" },
+  { icon: ShieldCheck, label: "Mes accès", route: "/(tabs)/acces" },
 ] as const;
 
 export default function MoreScreen() {
@@ -50,29 +55,22 @@ export default function MoreScreen() {
       </View>
 
       <View style={styles.list}>
-        <Pressable style={styles.row} onPress={() => router.push("/(tabs)/profil")}>
+        <PressableScale style={styles.row} onPress={() => router.push("/(tabs)/profil")}>
           <View style={styles.rowGap}>
             <User size={18} color={colors.mutedForeground} />
             <Text style={styles.rowLabel}>Profil</Text>
           </View>
           <ChevronRight size={18} color={colors.mutedForeground} />
-        </Pressable>
+        </PressableScale>
         {ACTIVE_SCREENS.map(({ icon: Icon, label, route }) => (
-          <Pressable key={label} style={styles.row} onPress={() => router.push(route)}>
+          <PressableScale key={label} style={styles.row} onPress={() => router.push(route)}>
             <View style={styles.rowGap}>
               <Icon size={18} color={colors.mutedForeground} />
               <Text style={styles.rowLabel}>{label}</Text>
             </View>
             <ChevronRight size={18} color={colors.mutedForeground} />
-          </Pressable>
+          </PressableScale>
         ))}
-        <View style={styles.row}>
-          <View style={styles.rowGap}>
-            <ShieldCheck size={18} color={colors.mutedForeground} />
-            <Text style={styles.rowLabel}>Mes accès</Text>
-          </View>
-          <Badge variant="outline" label="Bientôt disponible" />
-        </View>
       </View>
 
       <Button

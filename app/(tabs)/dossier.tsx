@@ -83,7 +83,16 @@ export default function DossierScreen() {
               </View>
               <View style={styles.blockGroup}>
                 <Block label="Motif" value={c.motif} />
-                <Block label="Diagnostic" value={c.diagnostic} />
+                <Block
+                  label="Diagnostic"
+                  value={
+                    c.diagnosticsSecondaires && c.diagnosticsSecondaires.length > 0
+                      ? `${c.diagnostic} · ${c.diagnosticsSecondaires.join(", ")}`
+                      : c.diagnostic
+                  }
+                />
+                {c.anamnese && <Block label="Anamnèse" value={c.anamnese} />}
+                {c.examenClinique && <Block label="Examen clinique" value={c.examenClinique} />}
                 <Block label="Conduite à tenir" value={c.conduite} />
                 {c.ordonnance && <Block label="Ordonnance" value={c.ordonnance.join(" · ")} />}
               </View>

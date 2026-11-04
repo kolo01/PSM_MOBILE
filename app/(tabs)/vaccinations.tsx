@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { ChevronLeft, Syringe } from "lucide-react-native";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { PressableScale } from "@/components/ui/pressable-scale";
 import { Button, Text, TextInput } from "react-native-paper";
 import Toast from "react-native-toast-message";
 import { Badge } from "@/components/ui/badge";
@@ -70,10 +71,10 @@ export default function VaccinationsScreen() {
 
   return (
     <Screen refreshing={isRefetching} onRefresh={refetch}>
-      <Pressable style={styles.backRow} onPress={() => router.back()}>
+      <PressableScale style={styles.backRow} onPress={() => router.back()}>
         <ChevronLeft size={16} color={colors.mutedForeground} />
         <Text style={styles.backText}>Retour</Text>
-      </Pressable>
+      </PressableScale>
 
       <View style={styles.titleRow}>
         <Syringe size={22} color={colors.primary} />

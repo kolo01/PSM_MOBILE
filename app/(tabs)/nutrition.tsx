@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { ChevronLeft, Salad } from "lucide-react-native";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { PressableScale } from "@/components/ui/pressable-scale";
 import { Text } from "react-native-paper";
 import { Badge } from "@/components/ui/badge";
 import { Screen } from "@/components/ui/screen";
@@ -35,10 +36,10 @@ export default function NutritionScreen() {
 
   return (
     <Screen refreshing={isRefetching} onRefresh={refetch}>
-      <Pressable style={styles.backRow} onPress={() => router.back()}>
+      <PressableScale style={styles.backRow} onPress={() => router.back()}>
         <ChevronLeft size={16} color={colors.mutedForeground} />
         <Text style={styles.backText}>Retour</Text>
-      </Pressable>
+      </PressableScale>
 
       <View style={styles.titleRow}>
         <Salad size={22} color={colors.primary} />

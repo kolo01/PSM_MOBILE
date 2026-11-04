@@ -1,6 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000/api";
+const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "https://passmoussov2.leadagro.net";
 
 const ACCESS_TOKEN_KEY = "psm_access_token";
 const REFRESH_TOKEN_KEY = "psm_refresh_token";
@@ -155,5 +155,12 @@ export function verifyGenericOtp(
   return apiFetch("/auth/otp/verify", {
     method: "POST",
     body: JSON.stringify({ destinataire, purpose, code }),
+  });
+}
+
+export function changePin(currentPin: string, newPin: string): Promise<{ success: boolean }> {
+  return apiFetch("/auth/pin", {
+    method: "PATCH",
+    body: JSON.stringify({ currentPin, newPin }),
   });
 }

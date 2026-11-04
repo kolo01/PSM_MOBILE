@@ -55,6 +55,9 @@ export default function TabsLayout() {
       <Tabs.Screen name="vaccinations" options={{ href: null }} />
       <Tabs.Screen name="assurances" options={{ href: null }} />
       <Tabs.Screen name="journal" options={{ href: null }} />
+      <Tabs.Screen name="acces" options={{ href: null }} />
+      <Tabs.Screen name="suivi" options={{ href: null }} />
+      <Tabs.Screen name="sante-mentale" options={{ href: null }} />
     </Tabs>
   );
 }
