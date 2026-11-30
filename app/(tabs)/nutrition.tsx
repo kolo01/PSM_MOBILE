@@ -83,27 +83,12 @@ export default function NutritionScreen() {
         )}
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionLabel}>Activité physique</Text>
-        {prescription?.objectifPas ? (
+      {prescription?.objectifPas ? (
+        <View style={styles.card}>
+          <Text style={styles.sectionLabel}>Activité physique</Text>
           <Text style={styles.cardMeta}>Objectif : {prescription.objectifPas} pas / jour</Text>
-        ) : (
-          <Text style={styles.emptyText}>Non suivie pour le moment.</Text>
-        )}
-        <Badge variant="outline" label="Bientôt disponible" />
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.sectionLabel}>Hydratation</Text>
-        <Text style={styles.emptyText}>Non suivie pour le moment.</Text>
-        <Badge variant="outline" label="Bientôt disponible" />
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.sectionLabel}>Journal alimentaire</Text>
-        <Text style={styles.emptyText}>Auto-déclaration à venir.</Text>
-        <Badge variant="outline" label="Bientôt disponible" />
-      </View>
+        </View>
+      ) : null}
     </Screen>
   );
 }
