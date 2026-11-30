@@ -28,7 +28,9 @@ const TYPE_LABELS: Record<ConsentType, string> = {
 };
 const TYPE_OPTIONS = Object.values(TYPE_LABELS);
 
-const SECTION_OPTIONS = ["Consultations", "Ordonnances", "Examens", "Vaccinations", "Constantes"];
+// Sections d'un consentement (alignées sur ProAccessService::SECTIONS côté API).
+// « Mon accompagnement » : section protégée, jamais cochée par défaut ni ouverte par le médecin traitant ou l'urgence.
+const SECTION_OPTIONS = ["Consultations", "Ordonnances", "Examens", "Vaccinations", "Constantes", "Antécédents", "Documents", "Grossesse", "Santé mentale", "Mon accompagnement"];
 
 const STATUT_LABELS: Record<ConsentStatut, { label: string; variant: "success" | "warning" | "outline" }> = {
   actif: { label: "Actif", variant: "success" },
@@ -128,6 +130,9 @@ export default function AccesScreen() {
         <ShieldCheck size={22} color={colors.primary} />
         <Text style={styles.title}>Mes accès</Text>
       </View>
+      <Button mode="outlined" onPress={() => router.push("/(tabs)/partage" as never)}>
+        Partager par QR code · accès d&apos;urgence
+      </Button>
       <Text style={styles.subtitle}>
         Vous décidez qui accède à quelles parties de votre dossier, et pour combien de temps.
         L'accès est réservé aux professionnels de santé — désignés par leur email.

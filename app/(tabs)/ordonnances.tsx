@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { QrCode } from "@/components/ui/qr-code";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { ChevronLeft, Pill, Plus } from "lucide-react-native";
@@ -18,6 +19,7 @@ import {
   ordonnancesApi,
 } from "@/lib/api/dossier";
 import { colors, radius, spacing } from "@/theme";
+import { ImportDocButton } from "@/components/ui/import-doc";
 
 export default function OrdonnancesScreen() {
   const router = useRouter();
@@ -50,6 +52,7 @@ export default function OrdonnancesScreen() {
         <Pill size={22} color={colors.primary} />
         <Text style={styles.title}>Ordonnances</Text>
       </View>
+      <ImportDocButton defaultType="ordonnance" />
 
       <View style={styles.list}>
         {ordonnances.map((o) => (
@@ -58,6 +61,16 @@ export default function OrdonnancesScreen() {
               <Text style={styles.cardTitle}>{o.prescripteur}</Text>
               <Text style={styles.dateText}>{o.date}</Text>
             </View>
+            {o.code ? (
+              <View style={{ alignItems: "center", gap: 4 }}>
+                <QrCode value={o.code} size={120} />
+                <Text style={styles.dateText}>Code pharmacie : {o.code}</Text>
+                <Badge
+                  variant={o.delivreeLe ? "success" : "outline"}
+                  label={o.delivreeLe ? `Délivrée le ${new Date(o.delivreeLe).toLocaleDateString("fr-FR")}` : "Non délivrée — à présenter en pharmacie"}
+                />
+              </View>
+            ) : null}
             <View style={styles.medList}>
               {o.medicaments.map((m, i) => (
                 <View key={`${o.id}-${i}`} style={styles.medRow}>

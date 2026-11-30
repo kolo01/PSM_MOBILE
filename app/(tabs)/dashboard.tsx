@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
-import { Activity, AlertCircle, FileText, Pill, ShieldCheck, TrendingUp } from "lucide-react-native";
+import { Activity, AlertCircle, FileText, HeartHandshake, Pill, ShieldCheck, TrendingUp } from "lucide-react-native";
+import { BoutonAide } from "@/components/vbg/section";
 import { StyleSheet, View } from "react-native";
 import { LineChart } from "react-native-gifted-charts";
 import { Button, Text } from "react-native-paper";
@@ -48,6 +49,12 @@ export default function DashboardScreen() {
 
   return (
     <Screen>
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+        <BoutonAide />
+        <Button mode="outlined" icon={() => <HeartHandshake size={16} color={colors.primary} />} onPress={() => router.push("/(tabs)/accompagnement" as never)}>
+          Mon accompagnement
+        </Button>
+      </View>
       {/* Hero */}
       <View style={styles.hero}>
         <Text style={styles.heroKicker}>Carnet PSM</Text>

@@ -20,7 +20,7 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     if (!phone.trim()) return Toast.show({ type: "error", text1: "Numéro de téléphone requis" });
-    if (pin.length < 4) return Toast.show({ type: "error", text1: "PIN à 4 ou 6 chiffres requis" });
+    if (pin.length !== 4 && pin.length !== 6) return Toast.show({ type: "error", text1: "PIN à 6 chiffres requis" });
     setPending(true);
     try {
       await verifyPatientOtp(phone, pin);
@@ -63,7 +63,7 @@ export default function LoginScreen() {
             secureTextEntry
             maxLength={6}
           />
-          <Text style={styles.hint}>4 ou 6 chiffres choisis lors de votre inscription.</Text>
+          <Text style={styles.hint}>Votre code PIN. Si c'est encore un ancien code à 4 chiffres, vous en choisirez un à 6 après la connexion.</Text>
           <Button
             mode="contained"
             onPress={handleLogin}

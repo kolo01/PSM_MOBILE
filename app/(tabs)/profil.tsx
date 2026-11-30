@@ -230,9 +230,12 @@ export default function ProfilScreen() {
         mode="outlined"
         style={styles.outlineBtn}
         icon={() => <Share2 size={16} color={colors.primary} />}
-        onPress={() => router.push("/acces")}
+        onPress={() => router.push("/(tabs)/partage" as never)}
       >
-        Partager mon carnet
+        Partager mon carnet (QR code)
+      </Button>
+      <Button mode="outlined" style={styles.outlineBtn} onPress={() => router.push("/(tabs)/soins" as never)}>
+        Médecin traitant, personne de confiance, mes données
       </Button>
 
       <OtpConfirmDialog

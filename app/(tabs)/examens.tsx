@@ -11,6 +11,7 @@ import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { usePatient } from "@/hooks/use-patient";
 import { documentsApi, examsApi } from "@/lib/api/dossier";
 import { colors, radius, spacing } from "@/theme";
+import { ImportDocButton } from "@/components/ui/import-doc";
 
 type Tab = "bio" | "imagerie" | "fonctionnels" | "autres";
 
@@ -51,6 +52,7 @@ export default function ExamensScreen() {
         <FlaskConical size={22} color={colors.primary} />
         <Text style={styles.title}>Examens</Text>
       </View>
+      <ImportDocButton defaultType="biologie" />
 
       <SegmentedTabs
         value={tab}

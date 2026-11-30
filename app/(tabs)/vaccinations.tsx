@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/select";
 import { usePatient } from "@/hooks/use-patient";
 import { CreateVaccinPayload, Vaccin, VaccinType, vaccinationsApi } from "@/lib/api/dossier";
 import { colors, radius, spacing } from "@/theme";
+import { ImportDocButton } from "@/components/ui/import-doc";
 
 const VACCIN_TYPES: VaccinType[] = [
   "DTP",
@@ -80,6 +81,12 @@ export default function VaccinationsScreen() {
         <Syringe size={22} color={colors.primary} />
         <Text style={styles.title}>Vaccinations</Text>
       </View>
+      <ImportDocButton defaultType="vaccination" />
+      {Date.now() - new Date(currentPatient.dateNaissance).getTime() < 18 * 365.25 * 86_400_000 && (
+        <Button mode="outlined" onPress={() => router.push("/(tabs)/croissance" as never)}>
+          Calendrier vaccinal & croissance de l&apos;enfant
+        </Button>
+      )}
 
       {vaccins.length > 0 && (
         <Badge

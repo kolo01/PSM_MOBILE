@@ -5,6 +5,7 @@ import { Button, RadioButton, Text, TextInput } from "react-native-paper";
 import Toast from "react-native-toast-message";
 import { useAuth } from "@/auth/auth-context";
 import { ApiError } from "@/lib/api-client";
+import { ConsentementModal } from "@/components/ui/consentement-modal";
 import { colors, radius, spacing } from "@/theme";
 
 export default function RegisterScreen() {
@@ -12,6 +13,7 @@ export default function RegisterScreen() {
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [pending, setPending] = useState(false);
+  const [consentement, setConsentement] = useState(false);
   const [showPin, setShowPin] = useState(false);
   const [showPin2, setShowPin2] = useState(false);
   const [data, setData] = useState({
@@ -26,9 +28,14 @@ export default function RegisterScreen() {
   });
   const set = (k: keyof typeof data, v: string) => setData((d) => ({ ...d, [k]: v }));
 
-  const submit = async () => {
+  // Le bouton final ouvre la fenêtre de consentement ; l'inscription ne part qu'après acceptation.
+  const submit = () => {
     if (data.pin !== data.pin2) return Toast.show({ type: "error", text1: "Les codes PIN ne correspondent pas" });
-    if (data.pin.length < 4) return Toast.show({ type: "error", text1: "PIN à 4 ou 6 chiffres" });
+    if (!/^\d{6}$/.test(data.pin)) return Toast.show({ type: "error", text1: "Le code PIN doit contenir 6 chiffres" });
+    setConsentement(true);
+  };
+
+  const creer = async (version: string) => {
     setPending(true);
     let formattedDate = data.naissance;
     const parts = data.naissance.split("-");
@@ -45,7 +52,11 @@ export default function RegisterScreen() {
         dateNaissance: formattedDate,
         sexe: data.sexe,
         pin: data.pin,
+        cguAcceptees: true,
+        rgpdAccepte: true,
+        versionCgu: version,
       });
+      setConsentement(false);
       Toast.show({ type: "success", text1: "Carnet PSM créé !" });
       router.replace("/(tabs)/dashboard");
     } catch (err) {
@@ -146,7 +157,7 @@ export default function RegisterScreen() {
             <View style={styles.form}>
               <TextInput
                 mode="outlined"
-                label="Code PIN (4 ou 6 chiffres) *"
+                label="Code PIN (6 chiffres) *"
                 value={data.pin}
                 onChangeText={(v) => set("pin", v.replace(/\D/g, "").slice(0, 6))}
                 keyboardType="number-pad"
@@ -165,7 +176,8 @@ export default function RegisterScreen() {
                 right={<TextInput.Icon icon={showPin2 ? "eye-off" : "eye"} onPress={() => setShowPin2(!showPin2)} />}
               />
               <Text style={styles.hint}>
-                En créant votre carnet, vous acceptez la politique de confidentialité PSM (RGPD).
+                À l&apos;étape suivante, vous lirez et accepterez les conditions d&apos;utilisation et la politique de
+                confidentialité (protection des données personnelles et de santé).
               </Text>
             </View>
           )}
@@ -186,6 +198,7 @@ export default function RegisterScreen() {
           </View>
         </View>
       </ScrollView>
+      <ConsentementModal visible={consentement} onDismiss={() => setConsentement(false)} onAccept={creer} pending={pending} />
     </KeyboardAvoidingView>
   );
 }

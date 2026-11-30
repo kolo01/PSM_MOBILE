@@ -15,8 +15,18 @@ export interface PatientProfile {
   allergies: string[];
   pathologiesChroniques: string[];
   photoUrl?: string;
+  tuteurPatientId?: string | null;
+  lienTuteur?: string | null;
+  medecinTraitantProId?: string | null;
+  medecinTraitantNom?: string | null;
+  personneConfiance?: { nom?: string; lien?: string; telephone?: string } | null;
+  directivesAnticipees?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export function fetchPatientById(id: string): Promise<PatientProfile> {
+  return apiFetch(`/patients/${id}`);
 }
 
 export function fetchMyPatientProfile(): Promise<PatientProfile> {

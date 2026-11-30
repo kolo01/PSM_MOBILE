@@ -1,21 +1,30 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, FileText, ShieldCheck, Stethoscope } from "lucide-react-native";
+import { useRouter } from "expo-router";
+import {
+  Building2,
+  FileText,
+  ShieldCheck,
+  Stethoscope,
+} from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
-import { Text } from "react-native-paper";
+import { Button, Text } from "react-native-paper";
 import { Badge } from "@/components/ui/badge";
 import { Screen } from "@/components/ui/screen";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { usePatient } from "@/hooks/use-patient";
 import { consultationsApi, documentsApi, examsApi } from "@/lib/api/dossier";
+import { STATUT_ORIENTATION, orientationsApi } from "@/lib/api/carnet";
 import { colors, radius, spacing } from "@/theme";
+import { ImportDocButton } from "@/components/ui/import-doc";
 
-type Tab = "consultations" | "antecedents" | "examens";
+type Tab = "consultations" | "antecedents" | "examens" | "orientations";
 
 export default function DossierScreen() {
   const { data: currentPatient } = usePatient();
   const patientId = currentPatient?.id ?? "";
   const [tab, setTab] = useState<Tab>("consultations");
+  const router = useRouter();
 
   const { data: consultations = [] } = useQuery({
     queryKey: ["consultations", patientId],
@@ -32,6 +41,11 @@ export default function DossierScreen() {
     queryFn: () => examsApi.list(patientId),
     enabled: !!patientId,
   });
+  const { data: orientations = [] } = useQuery({
+    queryKey: ["orientations", patientId],
+    queryFn: () => orientationsApi.listPatient(patientId),
+    enabled: !!patientId,
+  });
 
   if (!currentPatient) return null;
 
@@ -46,9 +60,11 @@ export default function DossierScreen() {
           <Text style={styles.title}>Mon dossier médical</Text>
         </View>
         <Text style={styles.subtitle}>
-          Dossier longitudinal — toutes vos données cliniques signées électroniquement.
+          Dossier longitudinal — toutes vos données cliniques signées
+          électroniquement.
         </Text>
       </View>
+      <ImportDocButton defaultType="compte_rendu" />
 
       <SegmentedTabs
         value={tab}
@@ -57,6 +73,7 @@ export default function DossierScreen() {
           { value: "consultations", label: "Consultations" },
           { value: "antecedents", label: "Antécédents" },
           { value: "examens", label: "Examens" },
+          { value: "orientations", label: "Orientations" },
         ]}
       />
 
@@ -86,15 +103,20 @@ export default function DossierScreen() {
                 <Block
                   label="Diagnostic"
                   value={
-                    c.diagnosticsSecondaires && c.diagnosticsSecondaires.length > 0
+                    c.diagnosticsSecondaires &&
+                    c.diagnosticsSecondaires.length > 0
                       ? `${c.diagnostic} · ${c.diagnosticsSecondaires.join(", ")}`
                       : c.diagnostic
                   }
                 />
                 {c.anamnese && <Block label="Anamnèse" value={c.anamnese} />}
-                {c.examenClinique && <Block label="Examen clinique" value={c.examenClinique} />}
+                {c.examenClinique && (
+                  <Block label="Examen clinique" value={c.examenClinique} />
+                )}
                 <Block label="Conduite à tenir" value={c.conduite} />
-                {c.ordonnance && <Block label="Ordonnance" value={c.ordonnance.join(" · ")} />}
+                {c.ordonnance && (
+                  <Block label="Ordonnance" value={c.ordonnance.join(" · ")} />
+                )}
               </View>
             </View>
           ))}
@@ -102,7 +124,9 @@ export default function DossierScreen() {
             .filter((d) => d.type === "compte_rendu" || d.type === "autre")
             .map((d) => (
               <View key={d.id} style={styles.importedCard}>
-                <Text style={styles.cardTitle}>{d.praticien || "Document importé"}</Text>
+                <Text style={styles.cardTitle}>
+                  {d.praticien || "Document importé"}
+                </Text>
                 <Text style={styles.cardMetaSmall}>
                   {d.date} · {d.filename}
                 </Text>
@@ -110,13 +134,17 @@ export default function DossierScreen() {
                 {d.validatedBy && (
                   <View style={styles.validatedRow}>
                     <ShieldCheck size={12} color={colors.success} />
-                    <Text style={styles.validatedText}>Validé par {d.validatedBy}</Text>
+                    <Text style={styles.validatedText}>
+                      Validé par {d.validatedBy}
+                    </Text>
                   </View>
                 )}
               </View>
             ))}
           {consultations.length === 0 && (
-            <Text style={styles.emptyText}>Aucune consultation enregistrée.</Text>
+            <Text style={styles.emptyText}>
+              Aucune consultation enregistrée.
+            </Text>
           )}
         </View>
       )}
@@ -138,14 +166,53 @@ export default function DossierScreen() {
               {currentPatient.allergies.map((a) => (
                 <Badge key={a} variant="destructive" label={a} />
               ))}
-              {currentPatient.allergies.length === 0 && <Text style={styles.emptyText}>Aucune.</Text>}
+              {currentPatient.allergies.length === 0 && (
+                <Text style={styles.emptyText}>Aucune.</Text>
+              )}
             </View>
           </Card>
-          <Card title="Antécédents familiaux">
+          <Button
+            mode="outlined"
+            onPress={() => router.push("/(tabs)/antecedents" as never)}
+          >
+            Antécédents, hospitalisations et allergies détaillés
+          </Button>
+        </View>
+      )}
+
+      {tab === "orientations" && (
+        <View style={styles.list}>
+          {orientations.length === 0 && (
             <Text style={styles.emptyText}>
-              Non renseignés — à ajouter par un professionnel de santé lors d'une consultation.
+              Aucune orientation vers un autre professionnel.
             </Text>
-          </Card>
+          )}
+          {orientations.map((o) => (
+            <View key={o.id} style={styles.card}>
+              <View style={styles.cardHeaderRow}>
+                <View style={styles.flex1}>
+                  <Text style={styles.cardTitle}>
+                    {o.deProNom} → {o.versProNom}
+                  </Text>
+                  {o.specialite ? (
+                    <Text style={styles.cardMetaSmall}>{o.specialite}</Text>
+                  ) : null}
+                </View>
+                <View style={styles.alignEnd}>
+                  {o.urgence && <Badge variant="destructive" label="Urgent" />}
+                  <Badge
+                    variant="outline"
+                    label={STATUT_ORIENTATION[o.statut]}
+                  />
+                </View>
+              </View>
+              <Block label="Motif" value={o.motif} />
+              <Text style={styles.cardMetaSmall}>
+                Le {new Date(o.createdAt).toLocaleDateString("fr-FR")}
+              </Text>
+              {o.reponse ? <Block label="Réponse" value={o.reponse} /> : null}
+            </View>
+          ))}
         </View>
       )}
 
@@ -184,7 +251,13 @@ function Block({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
+function Card({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
     <View style={styles.card}>
       <Text style={styles.cardTitleStandalone}>{title}</Text>
@@ -195,7 +268,11 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 
 const styles = StyleSheet.create({
   header: { gap: spacing.xs },
-  headerTitleRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  headerTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
   title: { fontSize: 20, fontWeight: "700" },
   subtitle: { fontSize: 13, color: colors.mutedForeground },
   list: { gap: spacing.md },
@@ -206,17 +283,29 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.sm,
   },
-  cardHeaderRow: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm },
+  cardHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
   flex1: { flex: 1 },
   rowGap: { flexDirection: "row", alignItems: "center", gap: 6 },
   cardTitle: { fontWeight: "600", fontSize: 15 },
-  cardTitleStandalone: { fontWeight: "600", fontSize: 15, marginBottom: spacing.xs },
+  cardTitleStandalone: {
+    fontWeight: "600",
+    fontSize: 15,
+    marginBottom: spacing.xs,
+  },
   cardMeta: { fontSize: 13, color: colors.mutedForeground },
   cardMetaSmall: { fontSize: 12, color: colors.mutedForeground },
   alignEnd: { alignItems: "flex-end", gap: 4 },
   dateText: { fontSize: 13, fontWeight: "500" },
   blockGroup: { gap: spacing.sm, marginTop: spacing.xs },
-  blockLabel: { fontSize: 10, color: colors.mutedForeground, textTransform: "uppercase" },
+  blockLabel: {
+    fontSize: 10,
+    color: colors.mutedForeground,
+    textTransform: "uppercase",
+  },
   blockValue: { fontSize: 13, marginTop: 2 },
   importedCard: {
     borderWidth: 1,
@@ -227,7 +316,12 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   noteText: { fontSize: 12, marginTop: 2 },
-  validatedRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
+  validatedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 4,
+  },
   validatedText: { fontSize: 11, color: colors.success },
   badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
   examRow: {

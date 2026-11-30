@@ -5,16 +5,21 @@ import Toast from "react-native-toast-message";
 import { ApiError, changePin } from "@/lib/api-client";
 import { colors, spacing } from "@/theme";
 
-const PIN_PATTERN = /^\d{4}(\d{2})?$/;
+/** Le PIN actuel peut encore être un ancien PIN à 4 chiffres ; tout nouveau PIN en a 6. */
+const PIN_ACTUEL = /^\d{4}(\d{2})?$/;
+const PIN_NOUVEAU = /^\d{6}$/;
 
 interface ChangePinDialogProps {
   visible: boolean;
   onDismiss: () => void;
+  /** Changement imposé (ancien PIN à 4 chiffres) : pas d'annulation, seule sortie la déconnexion. */
+  obligatoire?: boolean;
+  onDeconnexion?: () => void;
 }
 
 /** Changement de PIN self-service : exige le PIN actuel, pas d'OTP (même principe qu'un
  * changement de mot de passe — voir AuthService.changePin côté API). */
-export function ChangePinDialog({ visible, onDismiss }: ChangePinDialogProps) {
+export function ChangePinDialog({ visible, onDismiss, obligatoire, onDeconnexion }: ChangePinDialogProps) {
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
@@ -28,11 +33,15 @@ export function ChangePinDialog({ visible, onDismiss }: ChangePinDialogProps) {
   }, [visible]);
 
   const canSubmit =
-    PIN_PATTERN.test(currentPin) && PIN_PATTERN.test(newPin) && newPin === confirmPin;
+    PIN_ACTUEL.test(currentPin) && PIN_NOUVEAU.test(newPin) && newPin === confirmPin;
 
   const submit = async () => {
-    if (!PIN_PATTERN.test(newPin)) {
-      Toast.show({ type: "error", text1: "Le nouveau PIN doit contenir 4 ou 6 chiffres" });
+    if (!PIN_NOUVEAU.test(newPin)) {
+      Toast.show({ type: "error", text1: "Le nouveau PIN doit contenir 6 chiffres" });
+      return;
+    }
+    if (newPin === currentPin) {
+      Toast.show({ type: "error", text1: "Le nouveau PIN doit être différent de l'actuel" });
       return;
     }
     if (newPin !== confirmPin) {
@@ -56,10 +65,14 @@ export function ChangePinDialog({ visible, onDismiss }: ChangePinDialogProps) {
 
   return (
     <Portal>
-      <Dialog visible={visible} onDismiss={onDismiss}>
-        <Dialog.Title>Changer mon code PIN</Dialog.Title>
+      <Dialog visible={visible} onDismiss={obligatoire ? undefined : onDismiss} dismissable={!obligatoire} dismissableBackButton={!obligatoire}>
+        <Dialog.Title>{obligatoire ? "Choisissez un nouveau code PIN" : "Changer mon code PIN"}</Dialog.Title>
         <Dialog.Content>
-          <Text style={styles.hint}>Saisissez votre PIN actuel puis le nouveau, deux fois.</Text>
+          <Text style={styles.hint}>
+            {obligatoire
+              ? "Pour mieux protéger votre compte, les codes PIN passent à 6 chiffres. Saisissez votre code actuel (4 chiffres), puis choisissez-en un nouveau."
+              : "Saisissez votre PIN actuel puis le nouveau (6 chiffres), deux fois."}
+          </Text>
           <TextInput
             mode="outlined"
             label="PIN actuel"
@@ -72,7 +85,7 @@ export function ChangePinDialog({ visible, onDismiss }: ChangePinDialogProps) {
           />
           <TextInput
             mode="outlined"
-            label="Nouveau PIN"
+            label="Nouveau PIN (6 chiffres)"
             value={newPin}
             onChangeText={(v) => setNewPin(v.replace(/\D/g, "").slice(0, 6))}
             keyboardType="number-pad"
@@ -92,9 +105,15 @@ export function ChangePinDialog({ visible, onDismiss }: ChangePinDialogProps) {
           />
         </Dialog.Content>
         <Dialog.Actions>
-          <Button onPress={onDismiss} disabled={pending}>
-            Annuler
-          </Button>
+          {obligatoire ? (
+            <Button onPress={onDeconnexion} disabled={pending}>
+              Me déconnecter
+            </Button>
+          ) : (
+            <Button onPress={onDismiss} disabled={pending}>
+              Annuler
+            </Button>
+          )}
           <Button onPress={submit} loading={pending} disabled={!canSubmit || pending} textColor={colors.primary}>
             Valider
           </Button>

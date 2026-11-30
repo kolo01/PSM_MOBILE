@@ -1,6 +1,11 @@
 import * as SecureStore from "expo-secure-store";
 
+import { DeviceEventEmitter } from "react-native";
+
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "https://passmoussov2.leadagro.net";
+
+/** Émis quand l'API répond 428 (conditions non acceptées) : ConsentementGate réaffiche la fenêtre. */
+export const CONSENTEMENT_REQUIS = "psm:consentement-requis";
 
 const ACCESS_TOKEN_KEY = "psm_access_token";
 const REFRESH_TOKEN_KEY = "psm_refresh_token";
@@ -49,11 +54,20 @@ async function parseErrorMessage(res: Response): Promise<string> {
 async function rawFetch(path: string, options: RequestInit = {}): Promise<Response> {
   const accessToken = await getAccessToken();
   const headers: HeadersInit = {
-    "Content-Type": "application/json",
+    // Pas de Content-Type pour un FormData : fetch pose lui-même la frontière multipart.
+    ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
     ...(options.headers ?? {}),
     ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
   };
   return fetch(`${API_URL}${path}`, { ...options, headers });
+}
+
+/** Envoi d'un fichier choisi sur l'appareil (même route que le web : POST /upload). */
+export function uploadFile(file: { uri: string; name: string; mimeType?: string | null }): Promise<{ url: string; filename: string }> {
+  const formData = new FormData();
+  // React Native accepte un objet { uri, name, type } comme fichier dans un FormData.
+  formData.append("file", { uri: file.uri, name: file.name, type: file.mimeType ?? "application/octet-stream" } as unknown as Blob);
+  return apiFetch("/upload", { method: "POST", body: formData });
 }
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -67,6 +81,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   }
 
   if (!res.ok) {
+    if (res.status === 428) DeviceEventEmitter.emit(CONSENTEMENT_REQUIS);
     throw new ApiError(res.status, await parseErrorMessage(res));
   }
 
@@ -100,6 +115,10 @@ export interface RegisterPatientPayload {
   dateNaissance: string;
   sexe: "M" | "F";
   pin: string;
+  /** Consentement explicite exigé par l'API (CGU + politique de confidentialité). */
+  cguAcceptees: true;
+  rgpdAccepte: true;
+  versionCgu: string;
 }
 
 export function registerPatient(payload: RegisterPatientPayload): Promise<AuthTokens> {

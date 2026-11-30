@@ -44,6 +44,10 @@ export interface Ordonnance {
   prescripteur: string;
   medicaments: Medicament[];
   imported: boolean;
+  /** Code de délivrance (QR) vérifié par le pharmacien. */
+  code?: string | null;
+  delivreeLe?: string | null;
+  delivreeParNom?: string | null;
   createdAt: string;
 }
 
