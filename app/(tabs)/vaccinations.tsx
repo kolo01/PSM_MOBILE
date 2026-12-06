@@ -15,6 +15,8 @@ import { colors, radius, spacing } from "@/theme";
 import { ImportDocButton } from "@/components/ui/import-doc";
 
 import { fmtDate } from "@/lib/format";
+import { useHorsLigne } from "@/lib/reseau";
+import { annoncerMiseEnAttente, envoyerOuGarder, estEnAttente } from "@/lib/saisies-hors-ligne";
 const VACCIN_TYPES: VaccinType[] = [
   "DTP",
   "Hépatite B",
@@ -55,11 +57,15 @@ export default function VaccinationsScreen() {
     enabled: !!patientId,
   });
 
+  const horsLigne = useHorsLigne();
   const createMutation = useMutation({
-    mutationFn: (dto: CreateVaccinPayload) => vaccinationsApi.create(patientId, dto),
-    onSuccess: (created: Vaccin) => {
-      queryClient.setQueryData<Vaccin[]>(["vaccinations", patientId], (prev = []) => [created, ...prev]);
-      Toast.show({ type: "success", text1: "Vaccination ajoutée" });
+    mutationFn: (dto: CreateVaccinPayload) => envoyerOuGarder<Vaccin>({ type: "vaccin", pid: patientId, dto }, horsLigne),
+    onSuccess: (created) => {
+      if (estEnAttente(created)) annoncerMiseEnAttente();
+      else {
+        queryClient.setQueryData<Vaccin[]>(["vaccinations", patientId], (prev = []) => [created, ...prev]);
+        Toast.show({ type: "success", text1: "Vaccination ajoutée" });
+      }
       setForm(emptyForm);
       setShowForm(false);
     },

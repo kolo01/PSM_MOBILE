@@ -13,6 +13,8 @@ import { searchPros, type ProSearchResult } from "@/lib/api/annuaire";
 import { messagerieApi, type ConversationResume } from "@/lib/api/carnet";
 import { usePatient, useSelfPatient } from "@/hooks/use-patient";
 import { colors, radius, spacing } from "@/theme";
+import { useHorsLigne } from "@/lib/reseau";
+import { annoncerMiseEnAttente, envoyerOuGarder, estEnAttente } from "@/lib/saisies-hors-ligne";
 
 /** Messagerie sécurisée avec les professionnels qui ont accès au dossier. */
 export default function MessagesScreen() {
@@ -55,9 +57,11 @@ function Fil({ conversation, monUserId, onRetour }: { conversation: Conversation
   const qc = useQueryClient();
   const [texte, setTexte] = useState("");
   const { data: messages = [] } = useQuery({ queryKey: ["messages", conversation.id], queryFn: () => messagerieApi.messages(conversation.id), refetchInterval: 15_000 });
+  const horsLigne = useHorsLigne();
   const envoyer = useMutation({
-    mutationFn: () => messagerieApi.send(conversation.id, texte),
-    onSuccess: () => {
+    mutationFn: () => envoyerOuGarder({ type: "message", conversationId: conversation.id, contenu: texte }, horsLigne),
+    onSuccess: (r) => {
+      if (estEnAttente(r)) annoncerMiseEnAttente();
       setTexte("");
       qc.invalidateQueries({ queryKey: ["messages", conversation.id] });
     },

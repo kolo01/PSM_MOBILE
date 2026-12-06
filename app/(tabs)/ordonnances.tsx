@@ -22,6 +22,8 @@ import { colors, radius, spacing } from "@/theme";
 import { ImportDocButton } from "@/components/ui/import-doc";
 
 import { fmtDate } from "@/lib/format";
+import { useHorsLigne } from "@/lib/reseau";
+import { annoncerMiseEnAttente, envoyerOuGarder, estEnAttente } from "@/lib/saisies-hors-ligne";
 export default function OrdonnancesScreen() {
   const router = useRouter();
   const { data: currentPatient } = usePatient();
@@ -119,14 +121,19 @@ function MedicamentsAutoDeclares({ patientId }: { patientId: string }) {
     enabled: !!patientId,
   });
 
+  const horsLigne = useHorsLigne();
   const createMutation = useMutation({
-    mutationFn: (dto: CreateAutoDeclaredMedicamentPayload) => medicamentsApi.create(patientId, dto),
-    onSuccess: (created: AutoDeclaredMedicament) => {
-      queryClient.setQueryData<AutoDeclaredMedicament[]>(["medicaments", patientId], (prev = []) => [
-        created,
-        ...prev,
-      ]);
-      Toast.show({ type: "success", text1: "Médicament déclaré" });
+    mutationFn: (dto: CreateAutoDeclaredMedicamentPayload) =>
+      envoyerOuGarder<AutoDeclaredMedicament>({ type: "medicament", pid: patientId, dto }, horsLigne),
+    onSuccess: (created) => {
+      if (estEnAttente(created)) annoncerMiseEnAttente();
+      else {
+        queryClient.setQueryData<AutoDeclaredMedicament[]>(["medicaments", patientId], (prev = []) => [
+          created,
+          ...prev,
+        ]);
+        Toast.show({ type: "success", text1: "Médicament déclaré" });
+      }
       setForm(emptyMedForm);
       setShowForm(false);
     },

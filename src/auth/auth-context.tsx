@@ -1,5 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import * as api from "@/lib/api-client";
+import { effacerCopieLocale } from "@/lib/copie-locale";
+import { ecrireChiffre, lireChiffre } from "@/lib/stockage-chiffre";
 
 type AuthState = {
   user: Record<string, unknown> | null;
@@ -16,6 +19,14 @@ const Ctx = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Record<string, unknown> | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const qc = useQueryClient();
+
+  // Profil relu au démarrage ; gardé chiffré pour ouvrir le carnet sans réseau.
+  const chargerMoi = async () => {
+    const moi = await api.fetchMe();
+    void ecrireChiffre("moi", moi).catch(() => undefined);
+    return moi;
+  };
 
   useEffect(() => {
     (async () => {
@@ -25,9 +36,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       try {
-        setUser(await api.fetchMe());
-      } catch {
-        await api.clearTokens();
+        setUser(await chargerMoi());
+      } catch (e) {
+        if (e instanceof api.ApiError && e.status === 401) {
+          // session expirée ou révoquée : on repart de zéro
+          await api.clearTokens();
+          await effacerCopieLocale(qc);
+        } else {
+          // pas de réseau (ou serveur indisponible) : on garde la session et la dernière copie du profil
+          setUser(await lireChiffre<Record<string, unknown>>("moi"));
+        }
       } finally {
         setHydrated(true);
       }
@@ -35,8 +53,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const afterAuth = async (tokens: api.AuthTokens) => {
+    // nouvelle session : aucune donnée d'un compte précédent ne doit rester
+    await effacerCopieLocale(qc);
     await api.setTokens(tokens.accessToken, tokens.refreshToken);
-    setUser(await api.fetchMe());
+    setUser(await chargerMoi());
   };
 
   const value: AuthState = {
@@ -59,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
       await api.clearTokens();
+      await effacerCopieLocale(qc);
       setUser(null);
     },
   };

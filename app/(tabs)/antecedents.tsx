@@ -24,6 +24,8 @@ import {
 } from "@/lib/api/carnet";
 import { usePatient } from "@/hooks/use-patient";
 import { colors, spacing } from "@/theme";
+import { useHorsLigne } from "@/lib/reseau";
+import { annoncerMiseEnAttente, envoyerOuGarder, estEnAttente } from "@/lib/saisies-hors-ligne";
 
 const TITRES: Record<RubriqueClinique, string> = {
   allergies: "Allergies",
@@ -45,10 +47,16 @@ export default function AntecedentsScreen() {
     qc.invalidateQueries({ queryKey: ["clinique", pid] });
     qc.invalidateQueries({ queryKey: ["patients"] });
   };
+  const horsLigne = useHorsLigne();
   const creer = useMutation({
-    mutationFn: () => cliniqueApi.create(pid, rubrique!, Object.fromEntries(Object.entries(f).filter(([, v]) => v !== ""))),
-    onSuccess: () => {
-      Toast.show({ type: "success", text1: "Déclaration enregistrée", text2: "Elle sera validée par un professionnel." });
+    mutationFn: () =>
+      envoyerOuGarder(
+        { type: "clinique", pid, rubrique: rubrique!, dto: Object.fromEntries(Object.entries(f).filter(([, v]) => v !== "")) },
+        horsLigne,
+      ),
+    onSuccess: (r) => {
+      if (estEnAttente(r)) annoncerMiseEnAttente();
+      else Toast.show({ type: "success", text1: "Déclaration enregistrée", text2: "Elle sera validée par un professionnel." });
       setRubrique(null);
       setF({});
       refresh();

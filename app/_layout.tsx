@@ -1,4 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -6,20 +7,37 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { PaperProvider } from "react-native-paper";
 import Toast from "react-native-toast-message";
 import { AuthProvider } from "@/auth/auth-context";
+import { SynchroHorsLigne } from "@/components/synchro-hors-ligne";
+import { brancherReseau, DUREE_COPIE, garderHorsLigne, persisteur } from "@/lib/copie-locale";
 import { colors, paperTheme } from "@/theme";
 
+brancherReseau();
+
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1 } },
+  defaultOptions: {
+    // gcTime ≥ durée de la copie locale, sinon les rubriques sortent du cache avant d'être relues hors ligne.
+    queries: { retry: 1, gcTime: DUREE_COPIE },
+    // Les écritures partent tout de suite : celles qui peuvent attendre le réseau passent par saisies-hors-ligne.
+    mutations: { networkMode: "always" },
+  },
 });
+
+const persistOptions = {
+  persister: persisteur,
+  maxAge: DUREE_COPIE,
+  buster: "carnet-v1",
+  dehydrateOptions: { shouldDehydrateQuery: garderHorsLigne },
+};
 
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <PaperProvider theme={paperTheme}>
-          <QueryClientProvider client={queryClient}>
+          <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
             <AuthProvider>
               <StatusBar style="dark" />
+              <SynchroHorsLigne />
               <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.background }}>
                 <Stack screenOptions={{ headerShown: false }}>
                   <Stack.Screen name="index" />
@@ -34,7 +52,7 @@ export default function RootLayout() {
               {/* En bas et fermé automatiquement : le message ne recouvre plus l'en-tête « Bonjour … » (A5). */}
               <Toast position="bottom" bottomOffset={90} visibilityTime={2500} />
             </AuthProvider>
-          </QueryClientProvider>
+          </PersistQueryClientProvider>
         </PaperProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

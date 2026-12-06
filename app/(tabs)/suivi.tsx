@@ -14,6 +14,8 @@ import { usePatient } from "@/hooks/use-patient";
 import { Protocol, VitalKey, protocolsApi, vitalsApi } from "@/lib/api/dossier";
 import { fmtDate } from "@/lib/format";
 import { colors, radius, spacing } from "@/theme";
+import { useHorsLigne } from "@/lib/reseau";
+import { annoncerMiseEnAttente, envoyerOuGarder, estEnAttente } from "@/lib/saisies-hors-ligne";
 
 type Tab = "constantes" | "protocoles";
 
@@ -67,14 +69,19 @@ function ConstantesVitales() {
   const lastFor = (k: VitalKey) =>
     [...readings].filter((r) => r.key === k).sort((a, b) => b.date.localeCompare(a.date))[0];
 
+  const horsLigne = useHorsLigne();
   const addMutation = useMutation({
     mutationFn: (key: VitalKey) =>
-      vitalsApi.create(patientId, { key, date: new Date().toISOString(), valeur: nombre(val) }),
-    onSuccess: () => {
+      envoyerOuGarder(
+        { type: "constante", pid: patientId, dto: { key, date: new Date().toISOString(), valeur: nombre(val) } },
+        horsLigne,
+      ),
+    onSuccess: (r) => {
       // Accueil, « Mes constantes » et « Protocoles » lisent les mêmes relevés.
       queryClient.invalidateQueries({ queryKey: ["vitals", patientId] });
       queryClient.invalidateQueries({ queryKey: ["protocols", patientId] });
-      Toast.show({ type: "success", text1: "Mesure enregistrée", text2: "Auto-mesurée" });
+      if (estEnAttente(r)) annoncerMiseEnAttente();
+      else Toast.show({ type: "success", text1: "Mesure enregistrée", text2: "Auto-mesurée" });
       setVal("");
       setOpenKey(null);
     },
@@ -160,17 +167,23 @@ function Protocoles() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [val, setVal] = useState("");
 
+  const horsLigne = useHorsLigne();
   const addMutation = useMutation({
     mutationFn: (p: Protocol) =>
-      protocolsApi.addMesure(patientId, p.id, {
-        date: new Date().toISOString(),
-        valeur: nombre(val),
-        unite: p.unite,
-      }),
-    onSuccess: () => {
+      envoyerOuGarder(
+        {
+          type: "mesure-protocole",
+          pid: patientId,
+          protocoleId: p.id,
+          dto: { date: new Date().toISOString(), valeur: nombre(val), unite: p.unite },
+        },
+        horsLigne,
+      ),
+    onSuccess: (r) => {
       queryClient.invalidateQueries({ queryKey: ["protocols", patientId] });
       queryClient.invalidateQueries({ queryKey: ["vitals", patientId] });
-      Toast.show({ type: "success", text1: "Mesure enregistrée et signée" });
+      if (estEnAttente(r)) annoncerMiseEnAttente();
+      else Toast.show({ type: "success", text1: "Mesure enregistrée et signée" });
       setVal("");
       setOpenId(null);
     },
