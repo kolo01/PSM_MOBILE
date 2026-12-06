@@ -13,6 +13,7 @@ import { documentsApi, examsApi } from "@/lib/api/dossier";
 import { colors, radius, spacing } from "@/theme";
 import { ImportDocButton } from "@/components/ui/import-doc";
 
+import { fmtDate } from "@/lib/format";
 type Tab = "bio" | "imagerie" | "fonctionnels" | "autres";
 
 export default function ExamensScreen() {
@@ -71,7 +72,7 @@ export default function ExamensScreen() {
             <View key={b.id} style={styles.card}>
               <View style={styles.cardHeaderRow}>
                 <Text style={styles.cardTitle}>{b.labo}</Text>
-                <Text style={styles.dateText}>{b.date}</Text>
+                <Text style={styles.dateText}>{fmtDate(b.date)}</Text>
               </View>
               {b.items.map((i) => (
                 <View key={i.nom} style={styles.examRow}>
@@ -98,7 +99,7 @@ export default function ExamensScreen() {
             <View key={im.id} style={styles.card}>
               <View style={styles.cardHeaderRow}>
                 <Text style={styles.cardTitle}>{im.type}</Text>
-                <Text style={styles.dateText}>{im.date}</Text>
+                <Text style={styles.dateText}>{fmtDate(im.date)}</Text>
               </View>
               <Text style={styles.cardMetaSmall}>
                 {im.radiologue} · {im.etablissement}
@@ -122,7 +123,7 @@ export default function ExamensScreen() {
             <View key={f.id} style={styles.card}>
               <View style={styles.cardHeaderRow}>
                 <Text style={styles.cardTitle}>{f.type}</Text>
-                <Text style={styles.dateText}>{f.date}</Text>
+                <Text style={styles.dateText}>{fmtDate(f.date)}</Text>
               </View>
               <Text style={styles.cardMetaSmall}>{f.professionnel}</Text>
               <Text style={styles.conclusionText}>{f.conclusion}</Text>
@@ -140,7 +141,7 @@ export default function ExamensScreen() {
             <View key={a.id} style={styles.card}>
               <View style={styles.cardHeaderRow}>
                 <Text style={styles.cardTitle}>{a.titre}</Text>
-                <Text style={styles.dateText}>{a.date}</Text>
+                <Text style={styles.dateText}>{fmtDate(a.date)}</Text>
               </View>
               <Text style={styles.cardMetaSmall}>{a.auteur}</Text>
               <Text style={styles.conclusionText}>{a.description}</Text>
@@ -168,7 +169,7 @@ function ImportedRow({
     <View style={styles.importedCard}>
       <Text style={styles.cardTitle}>{praticien || "Document importé"}</Text>
       <Text style={styles.cardMetaSmall}>
-        {date} · {filename}
+        {fmtDate(date)} · {filename}
       </Text>
       {note && <Text style={styles.noteText}>{note}</Text>}
       <Badge variant="warning" label="Document importé" />

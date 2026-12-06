@@ -26,6 +26,7 @@ import {
   ScrollText,
   Sparkles,
   Flower2,
+  CreditCard,
 } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 import { PressableScale } from "@/components/ui/pressable-scale";
@@ -60,6 +61,7 @@ const ACTIVE_SCREENS = [
     route: "/(tabs)/croissance",
     si: "mineur",
   },
+  { icon: CreditCard, label: "Mes forfaits", route: "/(tabs)/forfaits" },
   { icon: Users, label: "Mes proches", route: "/(tabs)/proches" },
   { icon: QrCode, label: "Partager mon carnet", route: "/(tabs)/partage" },
   {

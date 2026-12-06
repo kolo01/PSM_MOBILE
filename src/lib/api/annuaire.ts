@@ -9,6 +9,8 @@ export interface ProSearchResult {
   ville: string;
   verifie: boolean;
   exerciceLibre: boolean;
+  /** Modes de consultation pour lesquels le pro a des créneaux libres. */
+  typesDisponibles?: CreneauType[];
 }
 
 export interface SearchProsParams {
@@ -16,6 +18,8 @@ export interface SearchProsParams {
   ville?: string;
   etablissement?: string;
   nom?: string;
+  /** Ne garder que les pros qui ont des créneaux de ce mode (ex. Téléconsultation). */
+  type?: CreneauType;
 }
 
 export function searchPros(params: SearchProsParams): Promise<ProSearchResult[]> {

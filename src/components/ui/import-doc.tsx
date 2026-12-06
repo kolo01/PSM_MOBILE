@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Modal, ScrollView, View } from "react-native";
-import { Button, Text } from "react-native-paper";
+import { Button, Checkbox, Text } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as DocumentPicker from "expo-document-picker";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -35,6 +35,8 @@ export function ImportDocButton({ defaultType = "ordonnance" }: { defaultType?: 
   const [praticien, setPraticien] = useState("");
   const [note, setNote] = useState("");
   const [fichier, setFichier] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
+  // Consentement explicite à chaque import (demande Moov du 11/11/2026), jamais pré-coché.
+  const [consentement, setConsentement] = useState(false);
 
   const choisir = async () => {
     const res = await DocumentPicker.getDocumentAsync({ type: ["application/pdf", "image/jpeg", "image/png"], copyToCacheDirectory: true });
@@ -52,6 +54,7 @@ export function ImportDocButton({ defaultType = "ordonnance" }: { defaultType?: 
         note: note || undefined,
         filename: f.name,
         fileUrl: envoi.url,
+        consentement,
       });
     },
     onSuccess: () => {
@@ -61,6 +64,7 @@ export function ImportDocButton({ defaultType = "ordonnance" }: { defaultType?: 
       setFichier(null);
       setPraticien("");
       setNote("");
+      setConsentement(false);
     },
     onError: (e) => Toast.show({ type: "error", text1: e instanceof ApiError ? e.message : "Échec de l'import" }),
   });
@@ -90,6 +94,14 @@ export function ImportDocButton({ defaultType = "ordonnance" }: { defaultType?: 
             <Champ label="Date du document (AAAA-MM-JJ)" value={date} onChangeText={setDate} />
             <Champ label="Praticien (facultatif)" value={praticien} onChangeText={setPraticien} />
             <Champ label="Note (facultatif)" value={note} onChangeText={setNote} multiline />
+            <Checkbox.Item
+              status={consentement ? "checked" : "unchecked"}
+              onPress={() => setConsentement((v) => !v)}
+              position="leading"
+              color={colors.primary}
+              labelStyle={{ fontSize: 13, textAlign: "left" }}
+              label="Je confirme ajouter ce document à mon carnet PSM et j'accepte qu'il soit consulté par les professionnels de santé que j'autorise."
+            />
             <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: spacing.sm }}>
               <Button onPress={() => setOuvert(false)} disabled={importer.isPending}>
                 Annuler
@@ -98,7 +110,7 @@ export function ImportDocButton({ defaultType = "ordonnance" }: { defaultType?: 
                 mode="contained"
                 buttonColor={colors.primary}
                 loading={importer.isPending}
-                disabled={!fichier || !/^\d{4}-\d{2}-\d{2}$/.test(date) || importer.isPending}
+                disabled={!fichier || !consentement || !/^\d{4}-\d{2}-\d{2}$/.test(date) || importer.isPending}
                 onPress={() => importer.mutate()}
               >
                 Importer

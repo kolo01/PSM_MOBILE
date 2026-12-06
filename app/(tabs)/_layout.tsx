@@ -92,6 +92,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="accompagnement-proches" options={{ href: null }} />
         <Tabs.Screen name="accompagnement-assistant" options={{ href: null }} />
         <Tabs.Screen name="sante-femme" options={{ href: null }} />
+        <Tabs.Screen name="forfaits" options={{ href: null }} />
       </Tabs>
       </PinGate>
     </ConsentementGate>

@@ -8,6 +8,7 @@ import { usePatient } from "@/hooks/use-patient";
 import { ordonnancesApi, rdvApi, type Ordonnance, type Rdv } from "@/lib/api/dossier";
 import { colors, radius, spacing } from "@/theme";
 
+import { fmtDate, fmtDateHeure } from "@/lib/format";
 type Msg = { from: "ai" | "user"; text: string };
 
 /** Mêmes réponses que l'assistant du web (src/components/ai.tsx) : uniquement à partir du carnet. */
@@ -18,12 +19,12 @@ function repondre(q: string, prenom: string, ordonnances: Ordonnance[], rdvs: Rd
   if (/(amlodipine|médicament|heure|posologie|prendre)/.test(t)) {
     const o = ordonnances[0];
     if (!o) return "Aucune ordonnance enregistrée dans votre carnet.";
-    return `D'après votre dernière ordonnance (${o.date}, prescrite par ${o.prescripteur}) : ${o.medicaments.map((m) => `${m.nom} — ${m.posologie}`).join(" ; ")}.`;
+    return `D'après votre dernière ordonnance (${fmtDate(o.date)}, prescrite par ${o.prescripteur}) : ${o.medicaments.map((m) => `${m.nom} — ${m.posologie}`).join(" ; ")}.`;
   }
   if (/(rendez|rdv|prochain)/.test(t)) {
     const next = rdvs.find((r) => r.statut === "Confirmé");
     return next
-      ? `Votre prochain RDV : ${new Date(next.date).toLocaleString("fr-FR")} avec ${next.professionnel} (${next.specialite}) — ${next.etablissement}.`
+      ? `Votre prochain RDV : ${fmtDateHeure(next.date)} avec ${next.professionnel} (${next.specialite}) — ${next.etablissement}.`
       : "Aucun RDV confirmé pour le moment.";
   }
   if (/hba1c/.test(t))

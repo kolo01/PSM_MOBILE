@@ -1,17 +1,20 @@
+/** Un seul libellé pour la médecine générale, qui n'est pas une spécialité (correction A6). */
+export const MEDECINE_GENERALE = "Médecine générale";
+
+/** Liste de secours si /referentiels est injoignable ; l'API la complète avec l'annuaire. */
 export const SPECIALITES = [
   "Cardiologie",
-  "Diabétologie",
-  "Endocrinologie",
   "Dentiste",
-  "Ophtalmologie",
-  "Psychiatrie",
+  "Diabétologie",
   "Drépanocytose",
-  "Obstétrique",
+  "Endocrinologie",
   "Gynécologie",
+  "Neurologie",
+  "Obstétrique",
+  "Oncologie",
+  "Ophtalmologie",
   "Pédiatrie",
   "Pneumologie",
-  "Oncologie",
-  "Neurologie",
-  "Médecine générale",
+  "Psychiatrie",
   "Urgences",
 ] as const;

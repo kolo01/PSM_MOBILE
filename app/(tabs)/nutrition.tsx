@@ -10,6 +10,7 @@ import { usePatient } from "@/hooks/use-patient";
 import { nutritionApi, vitalsApi } from "@/lib/api/dossier";
 import { colors, radius, spacing } from "@/theme";
 
+import { fmtDate } from "@/lib/format";
 export default function NutritionScreen() {
   const router = useRouter();
   const { data: currentPatient } = usePatient();
@@ -60,7 +61,7 @@ export default function NutritionScreen() {
               </View>
             )}
             <Text style={styles.cardMetaSmall}>
-              Prescrit par {prescription.prescripteur} · {prescription.date}
+              Prescrit par {prescription.prescripteur} · {fmtDate(prescription.date)}
             </Text>
           </>
         ) : (
@@ -73,7 +74,7 @@ export default function NutritionScreen() {
         {latestPoids ? (
           <>
             <Text style={styles.statValue}>{latestPoids.valeur} kg</Text>
-            <Text style={styles.cardMetaSmall}>Dernière mesure le {latestPoids.date}</Text>
+            <Text style={styles.cardMetaSmall}>Dernière mesure le {fmtDate(latestPoids.date)}</Text>
             {prescription?.objectifPoids && (
               <Text style={styles.cardMeta}>Objectif : {prescription.objectifPoids} kg</Text>
             )}

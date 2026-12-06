@@ -12,9 +12,13 @@ import { Screen } from "@/components/ui/screen";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { usePatient } from "@/hooks/use-patient";
 import { Protocol, VitalKey, protocolsApi, vitalsApi } from "@/lib/api/dossier";
+import { fmtDate } from "@/lib/format";
 import { colors, radius, spacing } from "@/theme";
 
 type Tab = "constantes" | "protocoles";
+
+/** « 13,5 » comme « 13.5 » : la virgule décimale est la norme en Côte d'Ivoire. */
+const nombre = (v: string) => parseFloat(v.replace(",", "."));
 
 export default function SuiviScreen() {
   const router = useRouter();
@@ -65,9 +69,11 @@ function ConstantesVitales() {
 
   const addMutation = useMutation({
     mutationFn: (key: VitalKey) =>
-      vitalsApi.create(patientId, { key, date: new Date().toISOString(), valeur: parseFloat(val) }),
+      vitalsApi.create(patientId, { key, date: new Date().toISOString(), valeur: nombre(val) }),
     onSuccess: () => {
+      // Accueil, « Mes constantes » et « Protocoles » lisent les mêmes relevés.
       queryClient.invalidateQueries({ queryKey: ["vitals", patientId] });
+      queryClient.invalidateQueries({ queryKey: ["protocols", patientId] });
       Toast.show({ type: "success", text1: "Mesure enregistrée", text2: "Auto-mesurée" });
       setVal("");
       setOpenKey(null);
@@ -92,6 +98,7 @@ function ConstantesVitales() {
                 <View style={styles.valueBox}>
                   <Text style={styles.valueNum}>{last.valeur}</Text>
                   <Text style={styles.valueUnit}>{v.unite}</Text>
+                  <Text style={styles.valueDate}>{fmtDate(last.date)}</Text>
                 </View>
               ) : (
                 <Text style={styles.cardMetaSmall}>Aucune mesure</Text>
@@ -118,7 +125,7 @@ function ConstantesVitales() {
                       buttonColor={colors.primary}
                       style={styles.flex1}
                       loading={addMutation.isPending}
-                      disabled={!val.trim() || isNaN(parseFloat(val)) || addMutation.isPending}
+                      disabled={!val.trim() || isNaN(nombre(val)) || addMutation.isPending}
                       onPress={() => addMutation.mutate(v.key)}
                     >
                       Enregistrer
@@ -157,11 +164,12 @@ function Protocoles() {
     mutationFn: (p: Protocol) =>
       protocolsApi.addMesure(patientId, p.id, {
         date: new Date().toISOString(),
-        valeur: parseFloat(val),
+        valeur: nombre(val),
         unite: p.unite,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["protocols", patientId] });
+      queryClient.invalidateQueries({ queryKey: ["vitals", patientId] });
       Toast.show({ type: "success", text1: "Mesure enregistrée et signée" });
       setVal("");
       setOpenId(null);
@@ -172,8 +180,9 @@ function Protocoles() {
   return (
     <View style={styles.list}>
       {protocols.map((p) => {
+        // Mesures de la plus ancienne à la plus récente : la dernière est en fin de liste (A8).
         const mesures = p.mesures ?? [];
-        const last = mesures[0];
+        const last = p.derniereMesure ?? mesures[mesures.length - 1];
         const inRange =
           !last || ((p.seuilMin == null || last.valeur >= p.seuilMin) && (p.seuilMax == null || last.valeur <= p.seuilMax));
         const open = openId === p.id;
@@ -195,6 +204,7 @@ function Protocoles() {
                 <View style={[styles.valueBox, inRange ? styles.valueBoxOk : styles.valueBoxAlert]}>
                   <Text style={[styles.valueNum, !inRange && styles.valueNumAlert]}>{last.valeur}</Text>
                   <Text style={styles.valueUnit}>{p.unite}</Text>
+                  <Text style={styles.valueDate}>{fmtDate(last.date)}</Text>
                 </View>
               )}
             </View>
@@ -217,7 +227,7 @@ function Protocoles() {
                     buttonColor={colors.primary}
                     style={styles.flex1}
                     loading={addMutation.isPending}
-                    disabled={!val.trim() || isNaN(parseFloat(val)) || addMutation.isPending}
+                    disabled={!val.trim() || isNaN(nombre(val)) || addMutation.isPending}
                     onPress={() => addMutation.mutate(p)}
                   >
                     Enregistrer
@@ -270,6 +280,7 @@ const styles = StyleSheet.create({
   valueNum: { fontSize: 20, fontWeight: "700" },
   valueNumAlert: { color: colors.destructive },
   valueUnit: { fontSize: 10, color: colors.mutedForeground, textTransform: "uppercase" },
+  valueDate: { fontSize: 10, color: colors.mutedForeground },
   addRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   addRowText: { color: colors.primary, fontSize: 13, fontWeight: "600" },
   inlineForm: { gap: spacing.sm },

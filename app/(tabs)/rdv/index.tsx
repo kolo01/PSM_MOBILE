@@ -5,12 +5,15 @@ import { CalendarDays, MapPin, Phone, Plus, Video, X } from "lucide-react-native
 import { StyleSheet, View } from "react-native";
 import { Button, Text } from "react-native-paper";
 import Toast from "react-native-toast-message";
+import { AnnulationRdvDialog } from "@/components/ui/annulation-rdv-dialog";
 import { Badge } from "@/components/ui/badge";
 import { OtpConfirmDialog } from "@/components/ui/otp-confirm-dialog";
 import { Screen } from "@/components/ui/screen";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { usePatient } from "@/hooks/use-patient";
+import { ApiError } from "@/lib/api-client";
 import { rdvApi, type Rdv } from "@/lib/api/dossier";
+import { fmtDateHeure, fmtFcfa } from "@/lib/format";
 import { colors, radius, spacing } from "@/theme";
 
 type Tab = "prochains" | "historique";
@@ -29,6 +32,8 @@ export default function RdvListScreen() {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>("prochains");
   const [cancelTarget, setCancelTarget] = useState<Rdv | null>(null);
+  // Motif saisi : on passe à la confirmation par code SMS.
+  const [aConfirmer, setAConfirmer] = useState<{ rdv: Rdv; motif: string } | null>(null);
 
   const { data: rdvs = [], refetch, isFetching } = useQuery({
     queryKey: ["rdv", patientId],
@@ -37,12 +42,19 @@ export default function RdvListScreen() {
   });
 
   const cancelMutation = useMutation({
-    mutationFn: (id: string) => rdvApi.updateStatut(patientId, id, "Annulé"),
-    onSuccess: () => {
+    mutationFn: ({ id, motif }: { id: string; motif: string }) => rdvApi.annuler(patientId, id, motif),
+    onSuccess: ({ remboursement }) => {
       queryClient.invalidateQueries({ queryKey: ["rdv", patientId] });
-      Toast.show({ type: "success", text1: "RDV annulé. Le secrétariat est notifié." });
+      Toast.show({
+        type: "success",
+        text1: "Rendez-vous annulé",
+        text2:
+          remboursement.montantRembourseXof > 0
+            ? `${fmtFcfa(remboursement.montantRembourseXof)} vous sont remboursés. Le professionnel est prévenu.`
+            : "Le professionnel est prévenu.",
+      });
     },
-    onError: () => Toast.show({ type: "error", text1: "Échec de l'annulation" }),
+    onError: (e) => Toast.show({ type: "error", text1: e instanceof ApiError ? e.message : "Échec de l'annulation" }),
   });
 
   if (!currentPatient) return null;
@@ -99,9 +111,13 @@ export default function RdvListScreen() {
                   )}
                   <Text style={styles.cardMetaSmall}>{r.etablissement}</Text>
                 </View>
-                <Text style={styles.dateText}>
-                  {new Date(r.date).toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short" })}
-                </Text>
+                <Text style={styles.dateText}>{fmtDateHeure(r.date)}</Text>
+                {r.statut === "Annulé" && (r.annulePar || r.motifAnnulation) && (
+                  <Text style={styles.cardMetaSmall}>
+                    {r.annulePar === "professionnel" ? "Annulé par le professionnel" : "Annulé par vous"}
+                    {r.motifAnnulation ? ` · ${r.motifAnnulation}` : ""}
+                  </Text>
+                )}
               </View>
               <Badge variant={STATUT_VARIANT[r.statut]} label={r.statut} />
             </View>
@@ -148,14 +164,23 @@ export default function RdvListScreen() {
         PSM.
       </Text>
 
-      {cancelTarget && (
+      <AnnulationRdvDialog
+        patientId={patientId}
+        rdv={cancelTarget}
+        onDismiss={() => setCancelTarget(null)}
+        onContinuer={(motif) => {
+          if (cancelTarget) setAConfirmer({ rdv: cancelTarget, motif });
+          setCancelTarget(null);
+        }}
+      />
+      {aConfirmer && (
         <OtpConfirmDialog
-          visible={!!cancelTarget}
-          onDismiss={() => setCancelTarget(null)}
+          visible={!!aConfirmer}
+          onDismiss={() => setAConfirmer(null)}
           destinataire={currentPatient.telephone}
           title="Confirmer l'annulation"
           description="Un code OTP a été envoyé par SMS pour confirmer l'annulation de ce rendez-vous."
-          onConfirmed={() => cancelMutation.mutate(cancelTarget.id)}
+          onConfirmed={() => cancelMutation.mutate({ id: aConfirmer.rdv.id, motif: aConfirmer.motif })}
         />
       )}
     </Screen>

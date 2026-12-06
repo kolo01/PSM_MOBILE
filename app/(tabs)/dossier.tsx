@@ -13,11 +13,20 @@ import { Badge } from "@/components/ui/badge";
 import { Screen } from "@/components/ui/screen";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { usePatient } from "@/hooks/use-patient";
-import { consultationsApi, documentsApi, examsApi } from "@/lib/api/dossier";
+import {
+  consultationsApi,
+  documentsApi,
+  examsApi,
+  ordonnancesApi,
+  type Consultation,
+  type Ordonnance,
+} from "@/lib/api/dossier";
+import { medicamentsDeConsultation, ordonnanceDeConsultation } from "@/lib/ordonnance-consultation";
 import { STATUT_ORIENTATION, orientationsApi } from "@/lib/api/carnet";
 import { colors, radius, spacing } from "@/theme";
 import { ImportDocButton } from "@/components/ui/import-doc";
 
+import { fmtDate } from "@/lib/format";
 type Tab = "consultations" | "antecedents" | "examens" | "orientations";
 
 export default function DossierScreen() {
@@ -29,6 +38,11 @@ export default function DossierScreen() {
   const { data: consultations = [] } = useQuery({
     queryKey: ["consultations", patientId],
     queryFn: () => consultationsApi.list(patientId),
+    enabled: !!patientId,
+  });
+  const { data: ordonnances = [] } = useQuery({
+    queryKey: ["ordonnances", patientId],
+    queryFn: () => ordonnancesApi.list(patientId),
     enabled: !!patientId,
   });
   const { data: importedDocs = [] } = useQuery({
@@ -94,7 +108,7 @@ export default function DossierScreen() {
                   </View>
                 </View>
                 <View style={styles.alignEnd}>
-                  <Text style={styles.dateText}>{c.date}</Text>
+                  <Text style={styles.dateText}>{fmtDate(c.date)}</Text>
                   <Badge variant="success" label="Signature vérifiée" />
                 </View>
               </View>
@@ -114,9 +128,11 @@ export default function DossierScreen() {
                   <Block label="Examen clinique" value={c.examenClinique} />
                 )}
                 <Block label="Conduite à tenir" value={c.conduite} />
-                {c.ordonnance && (
-                  <Block label="Ordonnance" value={c.ordonnance.join(" · ")} />
-                )}
+                <BlocOrdonnance
+                  consultation={c}
+                  ordonnances={ordonnances}
+                  onOuvrir={() => router.push("/(tabs)/ordonnances")}
+                />
               </View>
             </View>
           ))}
@@ -128,7 +144,7 @@ export default function DossierScreen() {
                   {d.praticien || "Document importé"}
                 </Text>
                 <Text style={styles.cardMetaSmall}>
-                  {d.date} · {d.filename}
+                  {fmtDate(d.date)} · {d.filename}
                 </Text>
                 {d.note && <Text style={styles.noteText}>{d.note}</Text>}
                 {d.validatedBy && (
@@ -219,7 +235,7 @@ export default function DossierScreen() {
       {tab === "examens" && (
         <View style={styles.list}>
           {lastBio && (
-            <Card title={`Bilan biologique — ${lastBio.date}`}>
+            <Card title={`Bilan biologique — ${fmtDate(lastBio.date)}`}>
               {lastBio.items.map((i) => (
                 <View key={i.nom} style={styles.examRow}>
                   <Text style={styles.examLabel}>{i.nom}</Text>
@@ -229,7 +245,7 @@ export default function DossierScreen() {
             </Card>
           )}
           {lastFonctionnel && (
-            <Card title={`${lastFonctionnel.type} — ${lastFonctionnel.date}`}>
+            <Card title={`${lastFonctionnel.type} — ${fmtDate(lastFonctionnel.date)}`}>
               <Text style={styles.cardMeta}>{lastFonctionnel.conclusion}</Text>
             </Card>
           )}
@@ -239,6 +255,47 @@ export default function DossierScreen() {
         </View>
       )}
     </Screen>
+  );
+}
+
+/**
+ * Rubrique « Ordonnance » d'une consultation : les médicaments notés sur la consultation, sinon
+ * ceux de l'ordonnance du même jour et du même médecin, avec un lien vers l'écran Ordonnances.
+ */
+function BlocOrdonnance({
+  consultation,
+  ordonnances,
+  onOuvrir,
+}: {
+  consultation: Consultation;
+  ordonnances: Ordonnance[];
+  onOuvrir: () => void;
+}) {
+  const liee = ordonnanceDeConsultation(consultation, ordonnances);
+  const notes = medicamentsDeConsultation(consultation);
+  const lignes =
+    notes.length > 0
+      ? notes
+      : (liee?.medicaments ?? []).map((m) => [m.nom, m.posologie, m.duree].filter(Boolean).join(" · "));
+
+  return (
+    <View>
+      <Text style={styles.blockLabel}>Ordonnance</Text>
+      {lignes.length === 0 ? (
+        <Text style={[styles.blockValue, styles.blockEmpty]}>Aucune ordonnance</Text>
+      ) : (
+        lignes.map((l, i) => (
+          <Text key={i} style={styles.blockValue}>
+            • {l}
+          </Text>
+        ))
+      )}
+      {liee && (
+        <Button mode="text" compact onPress={onOuvrir} style={styles.lienOrdonnance} labelStyle={styles.lienOrdonnanceLabel}>
+          Voir l'ordonnance
+        </Button>
+      )}
+    </View>
   );
 }
 
@@ -307,6 +364,9 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   blockValue: { fontSize: 13, marginTop: 2 },
+  blockEmpty: { color: colors.mutedForeground, fontStyle: "italic" },
+  lienOrdonnance: { alignSelf: "flex-start", marginLeft: -spacing.sm, marginTop: 2 },
+  lienOrdonnanceLabel: { fontSize: 13, color: colors.primary },
   importedCard: {
     borderWidth: 1,
     borderColor: "rgba(217,119,6,0.2)",

@@ -288,7 +288,7 @@ function CarteUrgence({ patient }: { patient: PatientProfile }) {
           {premier ? `${premier.prenom} ${premier.nom} — ${premier.tel}` : "Aucun contact renseigné"}
         </Text>
         <Text style={styles.readValueMono}>
-          N° CMU : {patient.idCmu ?? "—"}
+          N° CMU : {patient.idCmu || "À renseigner"}
           {"\n"}
           {patient.psmId}
         </Text>

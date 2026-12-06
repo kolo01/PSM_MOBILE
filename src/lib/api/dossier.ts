@@ -118,7 +118,9 @@ export interface Protocol {
   duree?: string;
   rappelsSms: boolean;
   statut: "actif" | "termine";
+  /** De la plus ancienne à la plus récente ; pour la tension, les mêmes relevés que « Mes constantes ». */
   mesures: Mesure[];
+  derniereMesure?: Mesure | null;
   createdAt: string;
 }
 
@@ -152,6 +154,7 @@ export interface ImportedDoc {
   fileUrl: string;
   validatedBy?: string;
   validatedDate?: string;
+  consentementLe?: string;
   createdAt: string;
 }
 
@@ -162,6 +165,8 @@ export interface CreateImportedDocPayload {
   note?: string;
   filename: string;
   fileUrl: string;
+  /** Consentement explicite de la patiente, obligatoire à chaque import. */
+  consentement: boolean;
 }
 
 export const documentsApi = {
@@ -246,21 +251,42 @@ export interface Rdv {
   type: RdvType;
   statut: RdvStatut;
   lien?: string;
+  origine?: "cabinet" | "en_ligne";
+  motifAnnulation?: string | null;
+  annulePar?: "patient" | "professionnel" | null;
+  annuleLe?: string | null;
   createdAt: string;
+}
+
+/** Ce que la patiente récupérerait en annulant maintenant. */
+export interface ApercuAnnulation {
+  montantPayeXof: number;
+  montantRembourseXof: number;
+  delaiHeures: number;
+  dansLeDelai: boolean;
+}
+
+export interface ResultatAnnulation {
+  rdv: Rdv;
+  remboursement: ApercuAnnulation & { statut: "reussi" | "echoue" | null };
 }
 
 export const rdvApi = {
   list: (patientId: string): Promise<Rdv[]> => apiFetch(`/patients/${patientId}/rdv`),
-  updateStatut: (patientId: string, id: string, statut: RdvStatut): Promise<Rdv> =>
-    apiFetch(`/patients/${patientId}/rdv/${id}/statut`, {
-      method: "PATCH",
-      body: JSON.stringify({ statut }),
+  apercuAnnulation: (patientId: string, id: string): Promise<ApercuAnnulation> =>
+    apiFetch(`/patients/${patientId}/rdv/${id}/annulation`),
+  /** Annulation par la patiente : motif obligatoire, remboursement selon le délai. */
+  annuler: (patientId: string, id: string, motif: string): Promise<ResultatAnnulation> =>
+    apiFetch(`/patients/${patientId}/rdv/${id}/annuler`, {
+      method: "POST",
+      body: JSON.stringify({ motif }),
     }),
 };
 
 // ---------- Prise de RDV en ligne (parcours patient : créneau -> paiement) ----------
 
-export type MoyenPaiement = "moov_money" | "orange_money" | "wave" | "carte";
+/** Seul Moov Money est proposé (Wave exclu ; Orange Money et carte retirés, la carte reviendra via Stripe). */
+export type MoyenPaiement = "moov_money";
 export type StatutPaiement = "en_attente" | "paye" | "echoue" | "expire";
 export type PaiementStatut = "en_attente" | "reussi" | "echoue" | "rembourse";
 export type BookingType = "Présentiel" | "Téléconsultation" | "Visite à domicile";
@@ -281,12 +307,31 @@ export interface RdvBookingDraft {
   type: BookingType;
   motif?: string;
   montantXof: number;
+  palierTarif?: "medecine_generale" | "specialiste" | "visite_domicile";
   statutPaiement: StatutPaiement;
   expireAt: string;
+  moyensPaiement?: MoyenPaiement[];
 }
 
 export interface PayBookingPayload {
   moyenPaiement: MoyenPaiement;
+  /** Numéro Moov Money à débiter (par défaut celui du compte). */
+  telephonePaiement?: string;
+}
+
+export interface Paiement {
+  id: string;
+  reference: string;
+  montantXof: number;
+  moyenPaiement: MoyenPaiement;
+  statut: PaiementStatut;
+  message?: string | null;
+  rdvBookingId?: string | null;
+  abonnementId?: string | null;
+  montantRembourseXof?: number | null;
+  statutRemboursement?: string | null;
+  rembourseLe?: string | null;
+  date: string;
 }
 
 export interface PaymentReceipt {
@@ -299,18 +344,80 @@ export interface PaymentReceipt {
   date: string;
 }
 
+/** État d'un paiement : Moov Money reste « en_attente » jusqu'à la validation sur le téléphone. */
+export interface EtatPaiementRdv {
+  statut: PaiementStatut;
+  paiement: Paiement;
+  rdv: Rdv | null;
+  recu: PaymentReceipt | null;
+}
+
 export const rdvBookingApi = {
   create: (patientId: string, dto: RdvBookingPayload): Promise<RdvBookingDraft> =>
     apiFetch(`/patients/${patientId}/rdv/bookings`, { method: "POST", body: JSON.stringify(dto) }),
-  pay: (
-    patientId: string,
-    bookingId: string,
-    dto: PayBookingPayload,
-  ): Promise<{ rdv: Rdv; recu: PaymentReceipt }> =>
+  pay: (patientId: string, bookingId: string, dto: PayBookingPayload): Promise<EtatPaiementRdv> =>
     apiFetch(`/patients/${patientId}/rdv/bookings/${bookingId}/payer`, {
       method: "POST",
       body: JSON.stringify(dto),
     }),
+  /** Suivi d'un paiement en attente (à interroger toutes les quelques secondes). */
+  etat: (patientId: string, paiementId: string): Promise<EtatPaiementRdv> =>
+    apiFetch(`/patients/${patientId}/paiements/${paiementId}`),
+};
+
+// ---------- Forfaits (achat et renouvellement) ----------
+
+export interface Forfait {
+  code: string;
+  nom: string;
+  prixXof: number;
+  dureeMois: number;
+  description?: string;
+}
+
+export interface Abonnement {
+  id: string;
+  forfaitCode: string;
+  forfaitNom: string;
+  prixXof: number;
+  dureeMois: number;
+  statut: "en_attente" | "actif" | "echoue";
+  debut: string | null;
+  fin: string | null;
+  enCours: boolean;
+  createdAt: string;
+}
+
+export interface EtatPaiementForfait {
+  statut: PaiementStatut;
+  paiement: Paiement;
+  abonnement: Abonnement | null;
+}
+
+export const abonnementsApi = {
+  list: (patientId: string): Promise<Abonnement[]> => apiFetch(`/patients/${patientId}/abonnements`),
+  acheter: (
+    patientId: string,
+    dto: { forfait: string; moyenPaiement: MoyenPaiement; telephonePaiement?: string },
+  ): Promise<EtatPaiementForfait> =>
+    apiFetch(`/patients/${patientId}/abonnements`, { method: "POST", body: JSON.stringify(dto) }),
+  etat: (patientId: string, paiementId: string): Promise<EtatPaiementForfait> =>
+    apiFetch(`/patients/${patientId}/paiements/${paiementId}`),
+};
+
+// ---------- Référentiels (spécialités, tarifs, moyens de paiement, forfaits) ----------
+
+export interface Referentiels {
+  medecineGenerale: string;
+  specialites: string[];
+  tarifs: { medecine_generale: number; specialiste: number; visite_domicile: number };
+  moyensPaiement: MoyenPaiement[];
+  delaiAnnulationHeures: number;
+  forfaits: Forfait[];
+}
+
+export const referentielsApi = {
+  get: (): Promise<Referentiels> => apiFetch("/referentiels"),
 };
 
 // ---------- Nutrition ----------

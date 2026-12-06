@@ -8,7 +8,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Screen } from "@/components/ui/screen";
 import { usePatient } from "@/hooks/use-patient";
-import { consentsApi, consultationsApi, ordonnancesApi, protocolsApi } from "@/lib/api/dossier";
+import { consentsApi, consultationsApi, ordonnancesApi, protocolsApi, vitalsApi, type VitalReading } from "@/lib/api/dossier";
+import { fmtDate, fmtJourMois } from "@/lib/format";
 import { colors, radius, spacing } from "@/theme";
 
 export default function DashboardScreen() {
@@ -36,14 +37,16 @@ export default function DashboardScreen() {
     queryFn: () => ordonnancesApi.list(patientId),
     enabled: !!patientId,
   });
+  // Même source que « Mes constantes » et les protocoles de tension (corrections A1, A2, A8).
+  const { data: vitals = [] } = useQuery({
+    queryKey: ["vitals", patientId],
+    queryFn: () => vitalsApi.list(patientId),
+    enabled: !!patientId,
+  });
 
   if (!currentPatient) return null;
 
-  const trackedProtocol = protocols.find((p) => p.statut === "actif") ?? protocols[0];
-  const tension = (trackedProtocol?.mesures ?? [])
-    .slice()
-    .reverse()
-    .map((m) => ({ value: m.valeur, label: m.date.slice(5, 10) }));
+  const { systolique, diastolique, recent } = courbeTension(vitals);
   const lastConsult = consultations[0];
   const activeConsents = consents.filter((c) => c.statut === "actif").length;
 
@@ -62,7 +65,7 @@ export default function DashboardScreen() {
         <Text style={styles.heroSubtitle}>Voici votre tableau de bord santé.</Text>
         <View style={styles.heroCard}>
           <Text style={styles.heroCardLabel}>N° CMU</Text>
-          <Text style={styles.heroCardValue}>{currentPatient.idCmu ?? "—"}</Text>
+          <Text style={styles.heroCardValue}>{currentPatient.idCmu || "À renseigner"}</Text>
           <View style={styles.heroCardRow}>
             <Text style={styles.heroCardMeta}>{currentPatient.psmId}</Text>
             <Text style={styles.heroCardMeta}>·</Text>
@@ -103,24 +106,42 @@ export default function DashboardScreen() {
           <View>
             <Text style={styles.cardLabel}>Suivi tension artérielle</Text>
             <View style={styles.cardTitleRow}>
-              <Text style={styles.cardTitle}>7 derniers jours</Text>
+              <Text style={styles.cardTitle}>{recent ? "7 derniers jours" : "Dernières mesures"}</Text>
               <TrendingUp size={16} color={colors.success} />
             </View>
           </View>
+          <Text style={styles.unitText}>mmHg</Text>
         </View>
-        {tension.length > 0 ? (
+        {systolique.length > 0 ? (
           <View style={styles.chartWrap}>
             <LineChart
-              data={tension}
+              data={systolique}
+              data2={diastolique ?? undefined}
               color={colors.primary}
+              color2={colors.secondary}
+              dataPointsColor={colors.primary}
+              dataPointsColor2={colors.secondary}
               thickness={2.5}
+              thickness2={2}
               height={180}
               curved
               hideRules={false}
+              yAxisLabelWidth={36}
+              noOfSections={4}
+              formatYLabel={(v) => String(Math.round(Number(v)))}
               yAxisTextStyle={{ color: colors.mutedForeground, fontSize: 10 }}
               xAxisLabelTextStyle={{ color: colors.mutedForeground, fontSize: 10 }}
-              dataPointsColor={colors.primary}
             />
+            <View style={styles.legendRow}>
+              <View style={[styles.legendDot, { backgroundColor: colors.primary }]} />
+              <Text style={styles.legendText}>Systolique</Text>
+              {diastolique && (
+                <>
+                  <View style={[styles.legendDot, { backgroundColor: colors.secondary }]} />
+                  <Text style={styles.legendText}>Diastolique</Text>
+                </>
+              )}
+            </View>
           </View>
         ) : (
           <Text style={styles.emptyText}>Aucune mesure enregistrée pour l'instant.</Text>
@@ -134,7 +155,7 @@ export default function DashboardScreen() {
           <>
             <Text style={styles.consultSpecialite}>{lastConsult.specialite}</Text>
             <Text style={styles.consultMeta}>
-              {lastConsult.professionnel} · {lastConsult.date}
+              {lastConsult.professionnel} · {fmtDate(lastConsult.date)}
             </Text>
             <Text style={styles.consultDiagnostic}>{lastConsult.diagnostic}</Text>
           </>
@@ -225,9 +246,40 @@ const styles = StyleSheet.create({
   cardTitleRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   cardTitle: { fontSize: 15, fontWeight: "600" },
   chartWrap: { marginTop: spacing.sm },
+  unitText: { fontSize: 12, color: colors.mutedForeground, fontWeight: "600" },
+  legendRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.xs },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
+  legendText: { fontSize: 11, color: colors.mutedForeground, marginRight: spacing.sm },
   emptyText: { fontSize: 13, color: colors.mutedForeground },
   consultSpecialite: { fontSize: 15, fontWeight: "600", marginTop: 2 },
   consultMeta: { fontSize: 12, color: colors.mutedForeground },
   consultDiagnostic: { fontSize: 13, marginTop: spacing.xs },
   dossierBtn: { marginTop: spacing.sm, borderColor: colors.border },
 });
+
+type Point = { value: number; label: string };
+
+/**
+ * Courbe de tension : relevés systolique (tas) et diastolique (tad) en mmHg, de la plus ancienne
+ * à la plus récente, sur les 7 derniers jours (à défaut les 7 dernières mesures), valeurs entières.
+ * La diastolique n'est tracée que si chaque point a sa diastolique du même jour.
+ */
+function courbeTension(vitals: VitalReading[]): { systolique: Point[]; diastolique: Point[] | null; recent: boolean } {
+  const chrono = (k: VitalReading["key"]) =>
+    vitals.filter((v) => v.key === k).sort((a, b) => a.date.localeCompare(b.date));
+  const tas = chrono("tas");
+  const depuis = Date.now() - 7 * 24 * 3600 * 1000;
+  const semaine = tas.filter((v) => new Date(v.date).getTime() >= depuis);
+  const recent = semaine.length > 0;
+  const retenus = (recent ? semaine : tas).slice(-7);
+
+  const tadParJour = new Map<string, number>();
+  for (const v of chrono("tad")) tadParJour.set(v.date.slice(0, 10), v.valeur); // la dernière du jour l'emporte
+  const systolique = retenus.map((v) => ({ value: Math.round(v.valeur), label: fmtJourMois(v.date) }));
+  const diastoliqueComplete = retenus.every((v) => tadParJour.has(v.date.slice(0, 10)));
+  const diastolique = diastoliqueComplete && retenus.length > 0
+    ? retenus.map((v) => ({ value: Math.round(tadParJour.get(v.date.slice(0, 10))!), label: fmtJourMois(v.date) }))
+    : null;
+
+  return { systolique, diastolique, recent };
+}

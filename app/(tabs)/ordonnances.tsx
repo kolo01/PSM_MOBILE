@@ -21,6 +21,7 @@ import {
 import { colors, radius, spacing } from "@/theme";
 import { ImportDocButton } from "@/components/ui/import-doc";
 
+import { fmtDate } from "@/lib/format";
 export default function OrdonnancesScreen() {
   const router = useRouter();
   const { data: currentPatient } = usePatient();
@@ -59,7 +60,7 @@ export default function OrdonnancesScreen() {
           <View key={o.id} style={styles.card}>
             <View style={styles.cardHeaderRow}>
               <Text style={styles.cardTitle}>{o.prescripteur}</Text>
-              <Text style={styles.dateText}>{o.date}</Text>
+              <Text style={styles.dateText}>{fmtDate(o.date)}</Text>
             </View>
             {o.code ? (
               <View style={{ alignItems: "center", gap: 4 }}>
@@ -88,7 +89,7 @@ export default function OrdonnancesScreen() {
           <View key={d.id} style={styles.importedCard}>
             <Text style={styles.cardTitle}>{d.praticien || "Ordonnance importée"}</Text>
             <Text style={styles.cardMetaSmall}>
-              {d.date} · {d.filename}
+              {fmtDate(d.date)} · {d.filename}
             </Text>
             {d.note && <Text style={styles.noteText}>{d.note}</Text>}
             <Badge variant="warning" label="Document importé" />

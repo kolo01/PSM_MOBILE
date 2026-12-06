@@ -5,6 +5,7 @@ import { Button, Text, TextInput } from "react-native-paper";
 import Toast from "react-native-toast-message";
 import { useAuth } from "@/auth/auth-context";
 import { ApiError } from "@/lib/api-client";
+import { DeblocagePinDialog } from "@/components/ui/deblocage-pin-dialog";
 import { colors, spacing } from "@/theme";
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -17,20 +18,32 @@ export default function LoginScreen() {
   const [phone, setPhone] = useState("+225 ");
   const [pin, setPin] = useState("");
   const [pending, setPending] = useState(false);
+  /** Fenêtre de déblocage : fermée, ouverte depuis « PIN oublié », ou ouverte après un blocage. */
+  const [deblocage, setDeblocage] = useState<"ferme" | "oubli" | "bloque">("ferme");
+
+  const connecter = async (telephone: string, code: string) => {
+    setPending(true);
+    try {
+      await verifyPatientOtp(telephone, code);
+      Toast.show({ type: "success", text1: "Connexion réussie" });
+      router.replace("/(tabs)/dashboard");
+    } catch (err) {
+      // 423 : 5 PIN erronés, le compte est bloqué jusqu'au déblocage par SMS.
+      if (err instanceof ApiError && err.status === 423) {
+        setPin("");
+        setDeblocage("bloque");
+      } else {
+        Toast.show({ type: "error", text1: errorMessage(err, "Téléphone ou PIN incorrect") });
+      }
+    } finally {
+      setPending(false);
+    }
+  };
 
   const handleLogin = async () => {
     if (!phone.trim()) return Toast.show({ type: "error", text1: "Numéro de téléphone requis" });
     if (pin.length !== 4 && pin.length !== 6) return Toast.show({ type: "error", text1: "PIN à 6 chiffres requis" });
-    setPending(true);
-    try {
-      await verifyPatientOtp(phone, pin);
-      Toast.show({ type: "success", text1: "Connexion réussie" });
-      router.replace("/(tabs)/dashboard");
-    } catch (err) {
-      Toast.show({ type: "error", text1: errorMessage(err, "Téléphone ou PIN incorrect") });
-    } finally {
-      setPending(false);
-    }
+    await connecter(phone, pin);
   };
 
   return (
@@ -73,7 +86,22 @@ export default function LoginScreen() {
           >
             Se connecter
           </Button>
+          <Button mode="text" compact onPress={() => setDeblocage("oubli")} textColor={colors.primary}>
+            Code PIN oublié ou compte bloqué ?
+          </Button>
         </View>
+
+        <DeblocagePinDialog
+          visible={deblocage !== "ferme"}
+          bloque={deblocage === "bloque"}
+          telephone={phone}
+          onDismiss={() => setDeblocage("ferme")}
+          onDebloque={(telephone, nouveauPin) => {
+            setDeblocage("ferme");
+            setPhone(telephone);
+            void connecter(telephone, nouveauPin);
+          }}
+        />
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>Première fois ? </Text>

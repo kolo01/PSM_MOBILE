@@ -31,7 +31,8 @@ export default function RootLayout() {
                   <Stack.Screen name="notes" options={{ animation: "none" }} />
                 </Stack>
               </SafeAreaView>
-              <Toast />
+              {/* En bas et fermé automatiquement : le message ne recouvre plus l'en-tête « Bonjour … » (A5). */}
+              <Toast position="bottom" bottomOffset={90} visibilityTime={2500} />
             </AuthProvider>
           </QueryClientProvider>
         </PaperProvider>

@@ -10,6 +10,7 @@ import { usePatient } from "@/hooks/use-patient";
 import { NiveauRisqueSanteMentale, santeMentaleApi } from "@/lib/api/dossier";
 import { colors, radius, spacing } from "@/theme";
 
+import { fmtDate } from "@/lib/format";
 const RISQUE_VARIANT: Record<NiveauRisqueSanteMentale, "success" | "warning" | "destructive"> = {
   Faible: "success",
   Modéré: "warning",
@@ -60,7 +61,7 @@ export default function SanteMentaleScreen() {
                     : ""}
                 </Text>
                 <Text style={styles.cardMetaSmall}>
-                  {ev.date}
+                  {fmtDate(ev.date)}
                   {ev.typeEntretien ? ` · ${ev.typeEntretien}` : ""}
                 </Text>
               </View>

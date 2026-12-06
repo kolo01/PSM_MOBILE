@@ -139,6 +139,22 @@ export function verifyPatientOtp(telephone: string, pin: string): Promise<AuthTo
   });
 }
 
+/** PIN oublié ou compte bloqué après 5 erreurs : envoie un code par SMS. */
+export function demanderDeblocagePin(telephone: string): Promise<{ success: boolean }> {
+  return apiFetch("/auth/patient/deblocage/demande", {
+    method: "POST",
+    body: JSON.stringify({ telephone }),
+  });
+}
+
+/** Vérifie le code SMS, enregistre le nouveau PIN (6 chiffres) et débloque le compte. */
+export function confirmerDeblocagePin(telephone: string, code: string, nouveauPin: string): Promise<{ success: boolean }> {
+  return apiFetch("/auth/patient/deblocage/confirmer", {
+    method: "POST",
+    body: JSON.stringify({ telephone, code, nouveauPin }),
+  });
+}
+
 export function refreshTokens(refreshToken: string): Promise<AuthTokens> {
   return apiFetch("/auth/refresh", {
     method: "POST",

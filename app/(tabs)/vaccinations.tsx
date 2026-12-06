@@ -14,6 +14,7 @@ import { CreateVaccinPayload, Vaccin, VaccinType, vaccinationsApi } from "@/lib/
 import { colors, radius, spacing } from "@/theme";
 import { ImportDocButton } from "@/components/ui/import-doc";
 
+import { fmtDate } from "@/lib/format";
 const VACCIN_TYPES: VaccinType[] = [
   "DTP",
   "Hépatite B",
@@ -105,7 +106,7 @@ export default function VaccinationsScreen() {
                   <Text style={styles.cardTitle}>{v.nom}</Text>
                   <Text style={styles.cardMetaSmall}>{v.type}</Text>
                 </View>
-                <Text style={styles.dateText}>{v.date}</Text>
+                <Text style={styles.dateText}>{fmtDate(v.date)}</Text>
               </View>
               {(v.professionnel || v.etablissement) && (
                 <Text style={styles.cardMetaSmall}>
