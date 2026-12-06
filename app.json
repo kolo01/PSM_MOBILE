@@ -13,8 +13,8 @@
       "buildNumber": "11"
     },
     "android": {
-      "package": "ci.psm.mobile",
-      "versionCode": 13,
+      "package": "ci.mcmgroupe.psm",
+      "versionCode": 14,
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/adaptive-icon.png",

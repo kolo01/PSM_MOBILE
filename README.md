@@ -42,4 +42,5 @@ cd android && ./gradlew assembleDebug
 ## Notes
 
 - Icônes app (`assets/*.png`) sont les icônes par défaut Expo — à remplacer par les assets PSM quand disponibles.
-- `android.package` / `ios.bundleIdentifier` réglés sur `ci.psm.mobile` (à ajuster si un identifiant définitif existe déjà).
+- Android : paquet `ci.mcmgroupe.psm`, nouvelle fiche sur le Play Console d'entreprise (décembre 2026), signée par la clé EAS. L'ancienne fiche `ci.psm.mobile` (ancien compte, clé Codemagic perdue) n'est plus mise à jour.
+- iOS : `ios.bundleIdentifier` toujours `ci.psm.mobile`.
