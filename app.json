@@ -10,11 +10,11 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "ci.psm.mobile",
-      "buildNumber": "11"
+      "buildNumber": "12"
     },
     "android": {
       "package": "ci.mcmgroupe.psm",
-      "versionCode": 14,
+      "versionCode": 15,
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/adaptive-icon.png",
