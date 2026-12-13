@@ -1,10 +1,7 @@
 import { useState } from "react";
-import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useAuth } from "@/auth/auth-context";
-import { fetchMyPatientProfile } from "@/lib/api/patients";
-import { accompagnementApi } from "@/lib/api/vbg";
+import { useOuvertureParCode } from "@/components/vbg/ouverture-par-code";
 
 /** Calcul sans eval : priorité de × et ÷ sur + et −. */
 function calculer(expr: string): string {
@@ -41,22 +38,15 @@ const TOUCHES = [
  * autre saisie se calcule normalement, sans jamais signaler un code faux. Toutes les sorties rapides y mènent.
  */
 export default function CalculatriceScreen() {
-  const router = useRouter();
-  const { isPatient } = useAuth();
+  const ouvrir = useOuvertureParCode();
   const [ecran, setEcran] = useState("0");
 
   const egal = async () => {
-    if (/^\d{4,6}$/.test(ecran) && isPatient) {
-      try {
-        const moi = await fetchMyPatientProfile();
-        await accompagnementApi.deverrouiller(moi.id, ecran);
-        setEcran("0");
-        router.replace("/(tabs)/accompagnement" as never);
-        return;
-      } catch {
-        // Code faux ou espace inactif : calculatrice ordinaire.
-      }
+    if (await ouvrir(ecran)) {
+      setEcran("0");
+      return;
     }
+    // Code faux ou espace inactif : calculatrice ordinaire.
     setEcran(calculer(ecran));
   };
 

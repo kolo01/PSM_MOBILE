@@ -57,6 +57,9 @@ export default function ReglagesScreen() {
         <>
           <Carte>
             <TitreSection>Écran de camouflage</TitreSection>
+            <Text style={{ fontSize: 12, color: colors.mutedForeground }}>
+              L&apos;icône de l&apos;appli sur votre téléphone prend aussi cette apparence (et son nom, sur Android) une fois l&apos;appli quittée.
+            </Text>
             {CAMOUFLAGES.map((c) => (
               <Pressable
                 key={c.value}
@@ -80,7 +83,7 @@ export default function ReglagesScreen() {
             {(
               [
                 ["notificationsNeutres", "Notifications neutres"],
-                ["contenuMasque", "Contenu masqué sur l'écran verrouillé"],
+                ["contenuMasque", "Contenu masqué (applications récentes, captures d'écran)"],
                 ["nomVisible", "Montrer mon nom aux structures qui me suivent"],
               ] as const
             ).map(([cle, titre]) => (

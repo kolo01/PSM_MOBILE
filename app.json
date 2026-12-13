@@ -38,6 +38,38 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
+      ],
+      [
+        "@howincodes/expo-dynamic-app-icon",
+        {
+          "icons": {
+            "calculatrice": {
+              "ios": "./assets/discret/calculatrice-ios.png",
+              "android": {
+                "foregroundImage": "./assets/discret/calculatrice-android.png",
+                "backgroundColor": "#262626",
+                "label": "Calculatrice"
+              }
+            },
+            "meteo": {
+              "ios": "./assets/discret/meteo-ios.png",
+              "android": {
+                "foregroundImage": "./assets/discret/meteo-android.png",
+                "backgroundColor": "#0EA5E9",
+                "label": "Météo"
+              }
+            },
+            "notes": {
+              "ios": "./assets/discret/notes-ios.png",
+              "android": {
+                "foregroundImage": "./assets/discret/notes-android.png",
+                "backgroundColor": "#F59E0B",
+                "label": "Notes"
+              }
+            }
+          },
+          "previews": false
+        }
       ]
     ],
     "experiments": {

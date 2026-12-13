@@ -45,7 +45,7 @@ export function SortieRapide() {
   );
 }
 
-/** « J'ai besoin d'aide » : appels directs (fonctionnent sans données mobiles), et « Être rappelée ». Aucune position transmise. */
+/** « J'ai besoin d'aide » : appels directs (fonctionnent sans données mobiles), et « Être rappelé(e) ». Aucune position transmise. */
 export function AideModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { pid, etat } = useAccompagnement();
   const rappel = useMutation({
@@ -74,7 +74,7 @@ export function AideModal({ visible, onClose }: { visible: boolean; onClose: () 
           ))}
           {etat.data?.actif && (
             <Button mode="contained-tonal" loading={rappel.isPending} icon={() => <PhoneCall size={16} color={colors.primary} />} onPress={() => rappel.mutate()}>
-              Être rappelée par la structure qui me suit
+              Être rappelé(e) par la structure qui me suit
             </Button>
           )}
           <Button onPress={onClose}>Fermer</Button>
@@ -139,15 +139,28 @@ function Activation({ pid }: { pid: string }) {
   );
 }
 
+/** Essais du code avant le retour à l'accueil, sans message (l'API bloque aussi la section 15 min). */
+const ESSAIS_CODE = 3;
+
 function Verrou({ pid }: { pid: string }) {
   const qc = useQueryClient();
+  const router = useRouter();
   const [code, setCode] = useState("");
+  const [erreurs, setErreurs] = useState(0);
   const ouvrir = useMutation({
     mutationFn: () => accompagnementApi.deverrouiller(pid, code),
     onSuccess: () => qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("accompagnement-") }),
     onError: (e) => {
       setCode("");
-      Toast.show({ type: "error", text1: e instanceof ApiError ? e.message : "Code incorrect" });
+      const statut = e instanceof ApiError ? e.status : 0;
+      if (statut === 403 || statut === 429) {
+        // Code faux : jamais annoncé. Au 3e essai (ou section bloquée), retour discret à l'accueil.
+        const n = erreurs + 1;
+        setErreurs(n);
+        if (statut === 429 || n >= ESSAIS_CODE) router.replace("/(tabs)/dashboard" as never);
+        return;
+      }
+      Toast.show({ type: "error", text1: "Connexion impossible. Réessayez." });
     },
   });
   return (
