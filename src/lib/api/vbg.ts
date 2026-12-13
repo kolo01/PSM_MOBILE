@@ -1,6 +1,7 @@
 // Volet VBG (« Mon accompagnement » côté survivante, menu VBG côté structures, suivi VBG du PNLVBG).
 // Le jeton d'ouverture de la section n'est gardé qu'en mémoire, jamais sur l'appareil : fermer l'appli
-// ou faire une sortie rapide referme la section. Seul le choix du camouflage est mémorisé (SecureStore).
+// ou faire une sortie rapide referme la section. Seuls le camouflage, le réglage « contenu masqué » et
+// l'empreinte salée du code (jamais le code) sont gardés sur l'appareil (SecureStore).
 
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
@@ -141,8 +142,10 @@ export const accompagnementApi = {
   structures: (): Promise<StructureVbg[]> => apiFetch("/pro/vbg/structures"),
   etat: async (pid: string): Promise<EtatAccompagnement> => {
     const r = await apiFetch<EtatAccompagnement>(base(pid));
-    // Le réglage « contenu masqué » (activé par défaut) suit le serveur, même s'il n'a jamais été modifié ici.
-    if (r.actif && r.contenuMasque !== (await lireContenuMasque())) await appliquerContenuMasque(r.contenuMasque);
+    // Le réglage « contenu masqué » (activé par défaut) suit le serveur, même s'il n'a jamais été modifié ici
+    // (ou si l'espace a été désactivé depuis un autre appareil).
+    const masque = r.actif && r.contenuMasque;
+    if (masque !== (await lireContenuMasque())) await appliquerContenuMasque(masque);
     return r;
   },
   activer: async (pid: string, code: string): Promise<EtatAccompagnement> => {
