@@ -8,10 +8,13 @@ import { PaperProvider } from "react-native-paper";
 import Toast from "react-native-toast-message";
 import { AuthProvider } from "@/auth/auth-context";
 import { SynchroHorsLigne } from "@/components/synchro-hors-ligne";
+import { restaurerContenuMasque } from "@/lib/api/vbg";
 import { brancherReseau, DUREE_COPIE, garderHorsLigne, persisteur } from "@/lib/copie-locale";
 import { colors, paperTheme } from "@/theme";
 
 brancherReseau();
+// Réglage « contenu masqué » de « Mon accompagnement » : appliqué dès l'ouverture, avant tout écran.
+void restaurerContenuMasque();
 
 const queryClient = new QueryClient({
   defaultOptions: {

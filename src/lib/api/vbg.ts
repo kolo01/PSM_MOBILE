@@ -3,7 +3,11 @@
 // ou faire une sortie rapide referme la section. Seul le choix du camouflage est mémorisé (SecureStore).
 
 import { useSyncExternalStore } from "react";
+import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
+import * as Crypto from "expo-crypto";
+import * as ScreenCapture from "expo-screen-capture";
+import { getAppIcon, isSupported as iconeModifiable, setAppIcon } from "@howincodes/expo-dynamic-app-icon";
 import { apiFetch } from "@/lib/api-client";
 
 // ---------- Jeton d'ouverture (mémoire seulement) ----------
@@ -135,21 +139,40 @@ const base = (pid: string) => `/patients/${pid}/accompagnement`;
 export const accompagnementApi = {
   referentiel: (): Promise<Referentiel> => apiFetch("/vbg/referentiel"),
   structures: (): Promise<StructureVbg[]> => apiFetch("/pro/vbg/structures"),
-  etat: (pid: string): Promise<EtatAccompagnement> => apiFetch(base(pid)),
+  etat: async (pid: string): Promise<EtatAccompagnement> => {
+    const r = await apiFetch<EtatAccompagnement>(base(pid));
+    // Le réglage « contenu masqué » (activé par défaut) suit le serveur, même s'il n'a jamais été modifié ici.
+    if (r.actif && r.contenuMasque !== (await lireContenuMasque())) await appliquerContenuMasque(r.contenuMasque);
+    return r;
+  },
   activer: async (pid: string, code: string): Promise<EtatAccompagnement> => {
     const r = await apiFetch<EtatAccompagnement & { jeton: string; expireLe: string }>(`${base(pid)}/activer`, corps({ code }));
     definirJeton(r.jeton, r.expireLe);
+    await memoriserCleLocale(code);
+    await appliquerContenuMasque(r.contenuMasque);
     return r;
   },
   deverrouiller: async (pid: string, code: string): Promise<void> => {
     const r = await apiFetch<{ jeton: string; expireLe: string }>(`${base(pid)}/deverrouiller`, corps({ code }));
     definirJeton(r.jeton, r.expireLe);
+    await memoriserCleLocale(code);
   },
-  reglages: (pid: string, data: Partial<EtatAccompagnement>): Promise<EtatAccompagnement> =>
-    protege(`${base(pid)}/reglages`, corps(data, "PATCH")),
-  changerCode: (pid: string, ancien: string, nouveau: string): Promise<{ success: true }> =>
-    protege(`${base(pid)}/code`, corps({ ancien, nouveau })),
-  desactiver: (pid: string): Promise<{ success: true }> => protege(base(pid), { method: "DELETE" }),
+  reglages: async (pid: string, data: Partial<EtatAccompagnement>): Promise<EtatAccompagnement> => {
+    const r = await protege<EtatAccompagnement>(`${base(pid)}/reglages`, corps(data, "PATCH"));
+    await appliquerContenuMasque(r.contenuMasque);
+    return r;
+  },
+  changerCode: async (pid: string, ancien: string, nouveau: string): Promise<{ success: true }> => {
+    const r = await protege<{ success: true }>(`${base(pid)}/code`, corps({ ancien, nouveau }));
+    await memoriserCleLocale(nouveau);
+    return r;
+  },
+  desactiver: async (pid: string): Promise<{ success: true }> => {
+    const r = await protege<{ success: true }>(base(pid), { method: "DELETE" });
+    await oublierCleLocale();
+    await appliquerContenuMasque(false);
+    return r;
+  },
   parcours: (pid: string): Promise<PrestationVbg[]> => protege(`${base(pid)}/parcours`),
   declarer: (
     pid: string,
@@ -306,4 +329,99 @@ export async function memoriserCamouflage(c: Camouflage): Promise<void> {
   } catch {
     // Stockage indisponible : l'appli s'ouvrira sur l'accueil.
   }
+  await appliquerIcone(c);
+}
+
+/**
+ * Icône et nom de l'appli sur l'écran d'accueil du téléphone : ceux du camouflage choisi (Calculatrice,
+ * Météo, Notes), ou ceux de PSM. Sur Android le changement se fait quand on quitte l'appli ; iOS affiche
+ * une alerte système et ne permet de changer que l'icône, pas le nom.
+ */
+async function appliquerIcone(c: Camouflage): Promise<void> {
+  try {
+    if (!iconeModifiable()) return;
+    const voulue = c === "aucun" ? "DEFAULT" : c;
+    if ((await getAppIcon()) === voulue) return;
+    await setAppIcon(voulue === "DEFAULT" ? null : voulue);
+  } catch {
+    // Lanceur incompatible : l'icône reste celle de PSM.
+  }
+}
+
+// ---------- Clé locale du code personnel ----------
+// Empreinte salée du code, gardée dans le stockage sécurisé : elle permet de reconnaître le code sur un
+// écran de camouflage même quand la session a expiré (sinon la personne resterait bloquée sur la
+// calculatrice). Le code lui-même n'est jamais gardé.
+
+const CLE_CODE = "psm_ecran_cle";
+
+async function empreinteCode(sel: string, code: string): Promise<string> {
+  return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${sel}|${code}`);
+}
+
+export async function memoriserCleLocale(code: string): Promise<void> {
+  try {
+    const sel = Crypto.randomUUID();
+    await SecureStore.setItemAsync(CLE_CODE, JSON.stringify({ sel, empreinte: await empreinteCode(sel, code) }));
+  } catch {
+    // Stockage indisponible : sans session, le camouflage ouvrira la connexion avec n'importe quel code.
+  }
+}
+
+export async function oublierCleLocale(): Promise<void> {
+  try {
+    await SecureStore.deleteItemAsync(CLE_CODE);
+  } catch {
+    // rien à faire
+  }
+}
+
+/** « absente » : aucune clé n'a encore été enregistrée sur ce téléphone (camouflage choisi avant cette version). */
+export async function cleLocaleReconnue(code: string): Promise<"oui" | "non" | "absente"> {
+  try {
+    const brut = await SecureStore.getItemAsync(CLE_CODE);
+    if (!brut) return "absente";
+    const { sel, empreinte } = JSON.parse(brut) as { sel: string; empreinte: string };
+    return (await empreinteCode(sel, code)) === empreinte ? "oui" : "non";
+  } catch {
+    return "absente";
+  }
+}
+
+// ---------- Contenu masqué ----------
+// Réglage « contenu masqué » : l'écran de l'appli n'apparaît ni dans les applications récentes ni dans
+// les captures (Android : écran sécurisé ; iOS : flou dans le sélecteur d'applications).
+
+const CLE_MASQUE = "psm_ecran_masque";
+const CLE_PROTECTION = "discretion";
+
+export async function lireContenuMasque(): Promise<boolean> {
+  try {
+    return (await SecureStore.getItemAsync(CLE_MASQUE)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export async function appliquerContenuMasque(masque: boolean, memoriser = true): Promise<void> {
+  try {
+    if (memoriser) {
+      if (masque) await SecureStore.setItemAsync(CLE_MASQUE, "1");
+      else await SecureStore.deleteItemAsync(CLE_MASQUE);
+    }
+    if (Platform.OS === "ios") {
+      if (masque) await ScreenCapture.enableAppSwitcherProtectionAsync(1);
+      else await ScreenCapture.disableAppSwitcherProtectionAsync();
+    } else if (Platform.OS === "android") {
+      if (masque) await ScreenCapture.preventScreenCaptureAsync(CLE_PROTECTION);
+      else await ScreenCapture.allowScreenCaptureAsync(CLE_PROTECTION);
+    }
+  } catch {
+    // Module indisponible (Expo Go, web) : rien à masquer.
+  }
+}
+
+/** À l'ouverture de l'appli : réapplique le réglage gardé sur le téléphone. */
+export async function restaurerContenuMasque(): Promise<void> {
+  if (await lireContenuMasque()) await appliquerContenuMasque(true, false);
 }
