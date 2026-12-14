@@ -8,7 +8,7 @@ import { PinGate } from "@/components/pin-gate";
 import { colors } from "@/theme";
 
 export default function TabsLayout() {
-  const { hydrated, isPatient } = useAuth();
+  const { hydrated, isPatient, isPro } = useAuth();
 
   if (!hydrated) {
     return (
@@ -17,6 +17,7 @@ export default function TabsLayout() {
       </View>
     );
   }
+  if (isPro) return <Redirect href="/pro/accueil" />;
   if (!isPatient) return <Redirect href="/login" />;
 
   return (

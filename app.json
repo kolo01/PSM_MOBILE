@@ -2,7 +2,7 @@
   "expo": {
     "name": "PSM",
     "slug": "my-health-journal-mobile",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "scheme": "psm",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -10,11 +10,11 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "ci.psm.mobile",
-      "buildNumber": "11"
+      "buildNumber": "12"
     },
     "android": {
       "package": "ci.mcmgroupe.psm",
-      "versionCode": 14,
+      "versionCode": 16,
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/adaptive-icon.png",

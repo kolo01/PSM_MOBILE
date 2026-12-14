@@ -139,6 +139,14 @@ export function verifyPatientOtp(telephone: string, pin: string): Promise<AuthTo
   });
 }
 
+/** Connexion d'un professionnel : numéro d'ordre + PIN (même route que le web). */
+export function loginPro(numeroOrdre: string, pin: string): Promise<AuthTokens> {
+  return apiFetch("/auth/pro/login", {
+    method: "POST",
+    body: JSON.stringify({ numeroOrdre: numeroOrdre.trim(), pin }),
+  });
+}
+
 /** PIN oublié ou compte bloqué après 5 erreurs : envoie un code par SMS. */
 export function demanderDeblocagePin(telephone: string): Promise<{ success: boolean }> {
   return apiFetch("/auth/patient/deblocage/demande", {

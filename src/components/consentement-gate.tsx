@@ -13,7 +13,7 @@ import { consentementApi } from "@/lib/api/consentement";
  * (seule sortie : la déconnexion) et l'espace n'est rendu qu'une fois le consentement à jour.
  * Si la route n'existe pas (API pas encore déployée), on laisse passer.
  */
-export function ConsentementGate({ children }: { children: React.ReactNode }) {
+export function ConsentementGate({ children, mode = "patient" }: { children: React.ReactNode; mode?: "patient" | "pro" }) {
   const qc = useQueryClient();
   const { logout } = useAuth();
   const { data: etat, isError, refetch } = useQuery({ queryKey: ["consentement"], queryFn: consentementApi.etat, retry: 1 });
@@ -24,7 +24,7 @@ export function ConsentementGate({ children }: { children: React.ReactNode }) {
   }, [refetch]);
 
   const accepter = useMutation({
-    mutationFn: consentementApi.accepter,
+    mutationFn: (version: string) => consentementApi.accepter(version, mode),
     onSuccess: (e) => {
       qc.setQueryData(["consentement"], e);
       qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "consentement" });
@@ -40,6 +40,21 @@ export function ConsentementGate({ children }: { children: React.ReactNode }) {
   if (!etat) return null;
 
   const premiereFois = !etat.versionAcceptee;
+  if (mode === "pro")
+    return (
+      <ConsentementModal
+        visible
+        obligatoire
+        mode="pro"
+        pending={accepter.isPending}
+        onAccept={(v) => accepter.mutate(v)}
+        onDismiss={() => logout()}
+        titre={premiereFois ? "Charte des professionnels" : "La charte a évolué"}
+        description="Pour accéder aux dossiers de vos patients, vous devez accepter la charte en vigueur."
+        libelleAccepter="J'accepte la charte"
+        libelleRefus="Me déconnecter"
+      />
+    );
   return (
     <ConsentementModal
       visible

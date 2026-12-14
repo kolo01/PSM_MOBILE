@@ -50,7 +50,10 @@ export function ConsentementModal({
   description = "Lisez les conditions d'utilisation et la politique de confidentialité, puis donnez votre accord.",
   libelleAccepter = "J'accepte et je crée mon carnet",
   libelleRefus = "Annuler",
+  mode = "patient",
 }: {
+  /** « pro » : charte des professionnels, une seule case à cocher. */
+  mode?: "patient" | "pro";
   visible: boolean;
   onDismiss: () => void;
   onAccept: (version: string) => void;
@@ -66,6 +69,9 @@ export function ConsentementModal({
   const [cgu, setCgu] = useState(false);
   const [rgpd, setRgpd] = useState(false);
   const mention = mentionsEditeur(textes?.editeur)[0];
+  const pro = mode === "pro";
+  const pret = pro ? cgu : cgu && rgpd;
+  const version = textes ? (pro ? textes.versionCharte : textes.versionConditions) : "";
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => !pending && !obligatoire && onDismiss()}>
@@ -76,19 +82,21 @@ export function ConsentementModal({
             <Text style={styles.titre}>{titre}</Text>
           </View>
           <Text style={styles.sousTitre}>{description}</Text>
-          <SegmentedButtons
-            value={onglet}
-            onValueChange={(v) => setOnglet(v as "cgu" | "rgpd")}
-            buttons={[
-              { value: "cgu", label: "Conditions" },
-              { value: "rgpd", label: "Confidentialité" },
-            ]}
-          />
+          {!pro && (
+            <SegmentedButtons
+              value={onglet}
+              onValueChange={(v) => setOnglet(v as "cgu" | "rgpd")}
+              buttons={[
+                { value: "cgu", label: "Conditions" },
+                { value: "rgpd", label: "Confidentialité" },
+              ]}
+            />
+          )}
         </View>
 
         <ScrollView style={styles.texte} contentContainerStyle={{ padding: spacing.lg }}>
           {textes ? (
-            <TexteLegal sections={onglet === "cgu" ? textes.conditions : textes.confidentialite} />
+            <TexteLegal sections={pro ? textes.charte : onglet === "cgu" ? textes.conditions : textes.confidentialite} />
           ) : isError ? (
             <View style={{ alignItems: "center", gap: spacing.sm }}>
               <Text style={styles.paragraphe}>Impossible de charger les textes. Vérifiez votre connexion.</Text>
@@ -102,25 +110,34 @@ export function ConsentementModal({
         </ScrollView>
 
         <View style={styles.footer}>
-          <CaseACocher checked={cgu} onToggle={() => setCgu(!cgu)}>
-            J&apos;ai lu et j&apos;accepte les conditions générales d&apos;utilisation de Pass Santé Mousso.
-          </CaseACocher>
-          <CaseACocher checked={rgpd} onToggle={() => setRgpd(!rgpd)}>
-            Je consens expressément au traitement de mes données personnelles et de santé selon la politique de
-            confidentialité. Je peux retirer ce consentement à tout moment.
-          </CaseACocher>
+          {pro ? (
+            <CaseACocher checked={cgu} onToggle={() => setCgu(!cgu)}>
+              J&apos;ai lu et j&apos;accepte la charte des professionnels de santé de Pass Santé Mousso (secret médical,
+              accès aux dossiers sur consentement ou motif légitime, traçabilité).
+            </CaseACocher>
+          ) : (
+            <>
+              <CaseACocher checked={cgu} onToggle={() => setCgu(!cgu)}>
+                J&apos;ai lu et j&apos;accepte les conditions générales d&apos;utilisation de Pass Santé Mousso.
+              </CaseACocher>
+              <CaseACocher checked={rgpd} onToggle={() => setRgpd(!rgpd)}>
+                Je consens expressément au traitement de mes données personnelles et de santé selon la politique de
+                confidentialité. Je peux retirer ce consentement à tout moment.
+              </CaseACocher>
+            </>
+          )}
           {textes && (
             <Text style={styles.version}>
-              Version du {fmtVersion(textes.versionConditions)}
+              Version du {fmtVersion(version)}
               {mention ? ` · ${mention}` : ""}
             </Text>
           )}
           <Button
             mode="contained"
             buttonColor={colors.primary}
-            disabled={!textes || !cgu || !rgpd || pending}
+            disabled={!textes || !pret || pending}
             loading={pending}
-            onPress={() => textes && onAccept(textes.versionConditions)}
+            onPress={() => textes && onAccept(version)}
           >
             {libelleAccepter}
           </Button>

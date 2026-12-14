@@ -7,10 +7,12 @@ import { ecrireChiffre, lireChiffre } from "@/lib/stockage-chiffre";
 type AuthState = {
   user: Record<string, unknown> | null;
   isPatient: boolean;
+  isPro: boolean;
   hydrated: boolean;
   registerPatient: (payload: api.RegisterPatientPayload) => Promise<void>;
   requestPatientOtp: (telephone: string, pin: string) => Promise<void>;
   verifyPatientOtp: (telephone: string, pin: string) => Promise<void>;
+  loginPro: (numeroOrdre: string, pin: string) => Promise<void>;
   logout: () => Promise<void>;
 };
 
@@ -62,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthState = {
     user,
     isPatient: user?.role === "patient",
+    isPro: user?.role === "pro",
     hydrated,
     registerPatient: async (payload) => afterAuth(await api.registerPatient(payload)),
     requestPatientOtp: async (telephone, pin) => {
@@ -69,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     verifyPatientOtp: async (telephone, pin) =>
       afterAuth(await api.verifyPatientOtp(telephone, pin)),
+    loginPro: async (numeroOrdre, pin) => afterAuth(await api.loginPro(numeroOrdre, pin)),
     logout: async () => {
       const refreshToken = await api.getRefreshToken();
       if (refreshToken) {
