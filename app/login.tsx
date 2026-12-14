@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useRouter } from "expo-router";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
-import { Button, Text, TextInput } from "react-native-paper";
+import { Button, SegmentedButtons, Text, TextInput } from "react-native-paper";
 import Toast from "react-native-toast-message";
 import { useAuth } from "@/auth/auth-context";
 import { ApiError } from "@/lib/api-client";
@@ -13,13 +13,34 @@ function errorMessage(err: unknown, fallback: string): string {
 }
 
 export default function LoginScreen() {
-  const { verifyPatientOtp } = useAuth();
+  const { verifyPatientOtp, loginPro } = useAuth();
   const router = useRouter();
   const [phone, setPhone] = useState("+225 ");
   const [pin, setPin] = useState("");
   const [pending, setPending] = useState(false);
   /** Fenêtre de déblocage : fermée, ouverte depuis « PIN oublié », ou ouverte après un blocage. */
   const [deblocage, setDeblocage] = useState<"ferme" | "oubli" | "bloque">("ferme");
+  /** Patient (téléphone + PIN) ou professionnel de santé (numéro d'ordre + PIN). */
+  const [espace, setEspace] = useState<"patient" | "pro">("patient");
+  const [numeroOrdre, setNumeroOrdre] = useState("");
+
+  const connecterPro = async () => {
+    if (!numeroOrdre.trim()) return Toast.show({ type: "error", text1: "Numéro d'ordre requis" });
+    if (pin.length !== 4 && pin.length !== 6) return Toast.show({ type: "error", text1: "PIN à 6 chiffres requis" });
+    setPending(true);
+    try {
+      await loginPro(numeroOrdre, pin);
+      Toast.show({ type: "success", text1: "Connecté à PSM Pro" });
+      router.replace("/pro/accueil");
+    } catch (err) {
+      Toast.show({
+        type: "error",
+        text1: err instanceof ApiError && err.status === 423 ? "Compte bloqué : contactez l'administrateur PSM" : errorMessage(err, "Numéro d'ordre ou PIN incorrect"),
+      });
+    } finally {
+      setPending(false);
+    }
+  };
 
   const connecter = async (telephone: string, code: string) => {
     setPending(true);
@@ -55,10 +76,52 @@ export default function LoginScreen() {
         <Text variant="headlineMedium" style={styles.title}>
           Connexion à PSM
         </Text>
+        <SegmentedButtons
+          value={espace}
+          onValueChange={(v) => {
+            setEspace(v as "patient" | "pro");
+            setPin("");
+          }}
+          buttons={[
+            { value: "patient", label: "Patient" },
+            { value: "pro", label: "Professionnel" },
+          ]}
+        />
         <Text style={styles.subtitle}>
-          Connectez-vous avec votre numéro de téléphone et votre PIN.
+          {espace === "pro"
+            ? "Connectez-vous avec votre numéro d'ordre et votre PIN."
+            : "Connectez-vous avec votre numéro de téléphone et votre PIN."}
         </Text>
 
+        {espace === "pro" ? (
+          <View style={styles.form}>
+            <TextInput
+              mode="outlined"
+              label="Numéro d'ordre"
+              value={numeroOrdre}
+              onChangeText={(v) => setNumeroOrdre(v.toUpperCase())}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              placeholder="CI-MED-..."
+            />
+            <TextInput
+              mode="outlined"
+              label="Code PIN"
+              value={pin}
+              onChangeText={(v) => setPin(v.replace(/\D/g, "").slice(0, 6))}
+              keyboardType="number-pad"
+              secureTextEntry
+              maxLength={6}
+            />
+            <Button mode="contained" onPress={connecterPro} loading={pending} disabled={pending} buttonColor={colors.primary}>
+              Se connecter
+            </Button>
+            <Text style={styles.hint}>
+              Toute consultation de dossier patient suppose un consentement actif, un rendez-vous, une orientation ou un accès
+              d&apos;urgence justifié. PIN oublié : contactez l&apos;administrateur PSM.
+            </Text>
+          </View>
+        ) : (
         <View style={styles.form}>
           <TextInput
             mode="outlined"
@@ -91,6 +154,8 @@ export default function LoginScreen() {
           </Button>
         </View>
 
+        )}
+
         <DeblocagePinDialog
           visible={deblocage !== "ferme"}
           bloque={deblocage === "bloque"}
@@ -103,12 +168,14 @@ export default function LoginScreen() {
           }}
         />
 
+        {espace === "patient" && (
         <View style={styles.footer}>
           <Text style={styles.footerText}>Première fois ? </Text>
           <Link href="/register" style={styles.link}>
             Créer mon carnet PSM
           </Link>
         </View>
+        )}
       </ScrollView>
     </KeyboardAvoidingView>
   );

@@ -47,6 +47,7 @@ export default function RootLayout() {
                   <Stack.Screen name="login" />
                   <Stack.Screen name="register" />
                   <Stack.Screen name="(tabs)" />
+                  <Stack.Screen name="pro" />
                   <Stack.Screen name="calculatrice" options={{ animation: "none" }} />
                   <Stack.Screen name="meteo" options={{ animation: "none" }} />
                   <Stack.Screen name="notes" options={{ animation: "none" }} />

@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useAuth } from "@/auth/auth-context";
 import { useHorsLigne } from "@/lib/reseau";
 import { useSaisiesEnAttente } from "@/lib/saisies-hors-ligne";
 import { colors, spacing } from "@/theme";
@@ -14,10 +15,17 @@ interface ScreenProps {
 /** Wrapper commun : fond + padding cohérents entre écrans (le SafeAreaView est géré par le layout des tabs). */
 export function Screen({ children, scroll = true, refreshing, onRefresh }: ScreenProps) {
   const horsLigne = useHorsLigne();
+  const { isPro } = useAuth();
   const enAttente = useSaisiesEnAttente();
   const attente =
     enAttente > 0 ? `${enAttente} saisie${enAttente > 1 ? "s" : ""} en attente d'envoi.` : null;
-  const bandeau = horsLigne ? (
+  const bandeau = horsLigne && isPro ? (
+    <View style={styles.horsLigne} accessibilityRole="alert">
+      <Text style={styles.horsLigneTexte}>
+        Hors ligne : l&apos;espace professionnel demande le réseau. Les dossiers de vos patients ne sont pas gardés sur ce téléphone.
+      </Text>
+    </View>
+  ) : horsLigne ? (
     <View style={styles.horsLigne} accessibilityRole="alert">
       <Text style={styles.horsLigneTexte}>
         Hors ligne : vous voyez la dernière copie de votre carnet enregistrée sur ce téléphone. Mesures,
