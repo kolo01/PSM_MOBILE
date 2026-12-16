@@ -30,6 +30,9 @@ export function AnnulationRdvDialog({ patientId, rdv, onDismiss, onContinuer }: 
   });
 
   const motifValide = motif.trim().length >= 3;
+  // Rendez-vous en établissement : l'avance n'est jamais rendue quand la patiente annule.
+  const avance = apercu?.avanceNonRembourseeXof ?? 0;
+  const fraisRemboursables = (apercu?.montantPayeXof ?? 0) - avance;
 
   return (
     <Portal>
@@ -42,7 +45,16 @@ export function AnnulationRdvDialog({ patientId, rdv, onDismiss, onContinuer }: 
             </Text>
           )}
           {isLoading && <ActivityIndicator color={colors.primary} />}
-          {apercu && apercu.montantPayeXof > 0 && (
+          {apercu && avance > 0 && (
+            <View style={[styles.box, styles.boxWarn]}>
+              <Text style={styles.boxTitle}>Avance non remboursée</Text>
+              <Text style={styles.meta}>
+                L'avance de {fmtFcfa(avance)} payée à la réservation reste acquise à l'établissement quand vous annulez. Elle
+                n'est rendue que si l'établissement annule.
+              </Text>
+            </View>
+          )}
+          {apercu && fraisRemboursables > 0 && (
             <View style={[styles.box, apercu.dansLeDelai ? styles.boxOk : styles.boxWarn]}>
               <Text style={styles.boxTitle}>
                 {apercu.dansLeDelai
@@ -51,8 +63,8 @@ export function AnnulationRdvDialog({ patientId, rdv, onDismiss, onContinuer }: 
               </Text>
               <Text style={styles.meta}>
                 {apercu.dansLeDelai
-                  ? `Vous annulez plus de ${apercu.delaiHeures} h avant le rendez-vous : les frais payés (${fmtFcfa(apercu.montantPayeXof)}) vous sont rendus sur votre compte de paiement.`
-                  : `Vous annulez moins de ${apercu.delaiHeures} h avant le rendez-vous : les frais payés (${fmtFcfa(apercu.montantPayeXof)}) ne sont pas remboursés.`}
+                  ? `Vous annulez plus de ${apercu.delaiHeures} h avant le rendez-vous : les frais payés (${fmtFcfa(fraisRemboursables)}) vous sont rendus sur votre compte de paiement.`
+                  : `Vous annulez moins de ${apercu.delaiHeures} h avant le rendez-vous : les frais payés (${fmtFcfa(fraisRemboursables)}) ne sont pas remboursés.`}
               </Text>
             </View>
           )}

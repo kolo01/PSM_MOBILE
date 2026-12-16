@@ -264,6 +264,8 @@ export interface ApercuAnnulation {
   montantRembourseXof: number;
   delaiHeures: number;
   dansLeDelai: boolean;
+  /** Rendez-vous en établissement : avance payée à la réservation, jamais rendue si la patiente annule. */
+  avanceNonRembourseeXof?: number;
 }
 
 export interface ResultatAnnulation {
@@ -294,12 +296,31 @@ export type BookingType = "Présentiel" | "Téléconsultation" | "Visite à domi
 export interface RdvBookingPayload {
   creneauId: string;
   motif?: string;
+  /** Créneau d'établissement : « proche » = un autre numéro paie l'avance. */
+  paiementMode?: "sur_place" | "proche";
+  payeurTelephone?: string;
+}
+
+/** Réservation dans un établissement, telle que la suit l'application pendant le paiement de l'avance. */
+export interface ReservationAvance {
+  id: string;
+  statut: "avance_en_attente" | "confirme" | "expire" | "rembourse" | "annule";
+  numero?: string | null;
+  etablissement?: string | null;
+  adresse?: string | null;
+  date?: string | null;
+  professionnel?: string | null;
+  professionLibelle?: string | null;
+  avanceXof: number;
+  tarifConsultationXof?: number | null;
+  resteAPayerXof: number;
+  expireAt?: string | null;
 }
 
 export interface RdvBookingDraft {
   id: string;
   patientId: string;
-  proId: string;
+  proId: string | null;
   professionnel: string;
   specialite: string;
   etablissement: string;
@@ -309,8 +330,18 @@ export interface RdvBookingDraft {
   montantXof: number;
   palierTarif?: "medecine_generale" | "specialiste" | "visite_domicile";
   statutPaiement: StatutPaiement;
-  expireAt: string;
+  expireAt?: string;
   moyensPaiement?: MoyenPaiement[];
+  /** Créneau d'établissement : RDV confirmé tout de suite (pas d'avance) ou après l'avance. */
+  etablissementId?: string | null;
+  confirme?: boolean;
+  avanceRequise?: boolean;
+  avanceXof?: number;
+  resteAPayerXof?: number;
+  numero?: string | null;
+  /** Demande de paiement de l'avance déjà envoyée par Moov Money. */
+  paiement?: Paiement | null;
+  reservation?: ReservationAvance;
 }
 
 export interface PayBookingPayload {
@@ -350,6 +381,8 @@ export interface EtatPaiementRdv {
   paiement: Paiement;
   rdv: Rdv | null;
   recu: PaymentReceipt | null;
+  /** Paiement d'une avance d'établissement : état de la réservation. */
+  reservation?: ReservationAvance;
 }
 
 export const rdvBookingApi = {
