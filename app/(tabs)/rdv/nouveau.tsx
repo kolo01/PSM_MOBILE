@@ -23,7 +23,9 @@ import { Screen } from "@/components/ui/screen";
 import { Select } from "@/components/ui/select";
 import { usePatient } from "@/hooks/use-patient";
 import {
+  avancePour,
   fetchCreneauxDisponibles,
+  fetchFicheEtablissement,
   searchPros,
   VILLES_CI,
   type CreneauType,
@@ -108,6 +110,23 @@ export default function NouveauRdvScreen() {
   const creneaux = mode ? tousCreneaux.filter((c) => c.type === mode) : tousCreneaux;
   const [creneauId, setCreneauId] = useState("");
   const [motif, setMotif] = useState("");
+  const creneauChoisi = tousCreneaux.find((c) => c.id === creneauId) ?? null;
+  const lieuDe = (etablissementId?: string | null) =>
+    etablissementId
+      ? (selectedPro?.etablissements?.find((e) => e.id === etablissementId)?.nom ?? "Établissement")
+      : (selectedPro?.etablissement ?? "Exercice libéral");
+
+  // Créneau pris dans un établissement : pas de frais PSM, mais l'avance fixée par l'établissement
+  // pour ce type de consultation (payée pour réserver, déduite du prix, rendue seulement s'il annule).
+  const etabDuCreneau = creneauChoisi?.etablissementId ?? null;
+  const { data: ficheLieu, isFetching: loadingFiche } = useQuery({
+    queryKey: ["fiche-etablissement", etabDuCreneau],
+    queryFn: () => fetchFicheEtablissement(etabDuCreneau!),
+    enabled: !!etabDuCreneau,
+  });
+  const avance = etabDuCreneau ? avancePour(ficheLieu?.avancesXof, creneauChoisi?.profession ?? selectedPro?.profession) : 0;
+  const tarifLieu = ficheLieu?.tarifConsultationXof ?? 0;
+  const resteSurPlace = Math.max(0, tarifLieu - avance);
 
   // Écran 3
   const [booking, setBooking] = useState<RdvBookingDraft | null>(null);
@@ -175,13 +194,87 @@ export default function NouveauRdvScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [suivi]);
 
+  // ---- Créneau d'établissement : réservation (et avance) en une étape ----
+  const telephoneCompte = currentPatient?.telephone ?? "";
+  const [payeurAutre, setPayeurAutre] = useState(false);
+  const [payeur, setPayeur] = useState("");
+  const payeurValide = /^(\+?225)?\s*0\d([\s.-]?\d{2}){4}$/.test(payeur.trim());
+  // Sans numéro sur le compte, l'avance ne peut être demandée qu'à un autre numéro.
+  const parAutreNumero = payeurAutre || !telephoneCompte;
+  const [avancePaiementId, setAvancePaiementId] = useState<string | null>(null);
+
+  const retourAuxCreneaux = (titre: string, detail?: string | null) => {
+    setAvancePaiementId(null);
+    setBooking(null);
+    setCreneauId("");
+    queryClient.invalidateQueries({ queryKey: ["creneaux", selectedPro?.id] });
+    Toast.show({ type: "error", text1: titre, text2: detail ?? "Choisissez à nouveau un créneau." });
+    setStep(2);
+  };
+
+  const reserverEtabMutation = useMutation({
+    mutationFn: () =>
+      rdvBookingApi.create(patientId, {
+        creneauId,
+        motif: motif || undefined,
+        paiementMode: avance > 0 && parAutreNumero ? "proche" : "sur_place",
+        payeurTelephone: avance > 0 && parAutreNumero ? payeur.trim() : undefined,
+      }),
+    onSuccess: (draft) => {
+      setBooking(draft);
+      if (draft.avanceRequise && !draft.confirme) {
+        // Le RDV n'est confirmé qu'une fois l'avance payée : on suit la demande Moov Money.
+        if (!draft.paiement || draft.paiement.statut === "echoue") {
+          retourAuxCreneaux("Paiement de l'avance non abouti", draft.paiement?.message);
+          return;
+        }
+        setAvancePaiementId(draft.paiement.id);
+        return;
+      }
+      queryClient.invalidateQueries({ queryKey: ["rdv", patientId] });
+      setStep(4);
+    },
+    onError: (e) => {
+      queryClient.invalidateQueries({ queryKey: ["creneaux", selectedPro?.id] });
+      Toast.show({ type: "error", text1: e instanceof ApiError ? e.message : "Ce créneau n'est plus disponible" });
+    },
+  });
+
+  const { data: suiviAvance } = useQuery({
+    queryKey: ["paiement-avance", avancePaiementId],
+    queryFn: () => rdvBookingApi.etat(patientId, avancePaiementId!),
+    enabled: !!avancePaiementId,
+    refetchInterval: 3000,
+  });
+  useEffect(() => {
+    const r = suiviAvance?.reservation;
+    if (!r || !avancePaiementId || suiviAvance.paiement.id !== avancePaiementId) return;
+    if (r.statut === "confirme") {
+      setAvancePaiementId(null);
+      setBooking((b) => (b ? { ...b, confirme: true, numero: r.numero ?? b.numero, resteAPayerXof: r.resteAPayerXof } : b));
+      queryClient.invalidateQueries({ queryKey: ["rdv", patientId] });
+      setStep(4);
+    } else if (r.statut !== "avance_en_attente") {
+      retourAuxCreneaux(
+        r.statut === "rembourse" ? "Créneau repris entre-temps : l'avance vous est remboursée" : "Paiement de l'avance non abouti",
+        suiviAvance.paiement.message,
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [suiviAvance]);
+
   if (!currentPatient) return null;
 
   return (
     <Screen>
       <PressableScale
         style={styles.backRow}
-        onPress={() => (step === 1 ? router.back() : setStep(step - 1))}
+        onPress={() => {
+          if (step === 1) return router.back();
+          // Une avance déjà payée confirme quand même le RDV côté serveur (visible dans « Mes rendez-vous »).
+          if (step === 3) setAvancePaiementId(null);
+          setStep(step === 4 ? 1 : step - 1);
+        }}
       >
         <ChevronLeft size={16} color={colors.mutedForeground} />
         <Text style={styles.backText}>Retour</Text>
@@ -364,6 +457,12 @@ export default function NouveauRdvScreen() {
                       {c.type} · {c.dureeMin} min
                     </Text>
                   </View>
+                  {c.etablissementId && (
+                    <Text style={[styles.cardMetaSmall, { marginTop: 2 }]}>
+                      {lieuDe(c.etablissementId)}
+                      <Text style={styles.teleText}> · sans frais PSM</Text>
+                    </Text>
+                  )}
                 </PressableScale>
               );
             })}
@@ -384,14 +483,141 @@ export default function NouveauRdvScreen() {
             buttonColor={colors.primary}
             disabled={!creneauId || bookMutation.isPending}
             loading={bookMutation.isPending}
-            onPress={() => bookMutation.mutate()}
+            onPress={() => {
+              if (creneauChoisi?.etablissementId) {
+                // Réservé à l'étape suivante, une fois l'avance (s'il y en a une) acceptée.
+                setBooking(null);
+                setAvancePaiementId(null);
+                setConfirmChecked(false);
+                setStep(3);
+              } else {
+                bookMutation.mutate();
+              }
+            }}
           >
             Continuer
           </Button>
         </View>
       )}
 
-      {step === 3 && booking && (
+      {step === 3 && etabDuCreneau && creneauChoisi && (
+        <View style={styles.card}>
+          <Text style={styles.sectionLabel}>Récapitulatif</Text>
+          <View style={styles.recapBox}>
+            <Text style={styles.proName}>{selectedPro?.nom}</Text>
+            <Text style={styles.cardMetaSmall}>
+              {ficheLieu?.nom ?? lieuDe(etabDuCreneau)}
+              {ficheLieu?.adresse ? ` · ${ficheLieu.adresse}` : ""}
+            </Text>
+            <Text style={styles.dateText}>{fmtDateHeure(creneauChoisi.date)}</Text>
+            <Text style={styles.cardMetaSmall}>{creneauChoisi.type}</Text>
+            {!!motif && <Text style={styles.cardMetaSmall}>Motif : {motif}</Text>}
+          </View>
+
+          {loadingFiche && !ficheLieu && <ActivityIndicator color={colors.primary} />}
+
+          {ficheLieu && avance > 0 && (
+            <>
+              <View style={styles.montantRow}>
+                <View style={styles.flex1}>
+                  <Text style={styles.montantLabel}>Avance à payer pour réserver</Text>
+                  {tarifLieu > 0 && (
+                    <Text style={styles.cardMetaSmall}>
+                      Consultation {fmtFcfa(tarifLieu)} · reste {fmtFcfa(resteSurPlace)} à payer sur place
+                    </Text>
+                  )}
+                </View>
+                <Text style={styles.montantValue}>{fmtFcfa(avance)}</Text>
+              </View>
+              <Text style={styles.cardMetaSmall}>
+                L'établissement demande cette avance pour réserver ; elle est déduite du prix de la consultation. Le
+                rendez-vous est confirmé dès qu'elle est payée en Moov Money.
+              </Text>
+
+              <Text style={styles.label}>Qui paie l'avance ? *</Text>
+              <RadioButton.Group onValueChange={(v) => setPayeurAutre(v === "autre")} value={parAutreNumero ? "autre" : "moi"}>
+                {!!telephoneCompte && (
+                  <PressableScale style={styles.radioRow} onPress={() => setPayeurAutre(false)} disabled={!!avancePaiementId}>
+                    <RadioButton value="moi" color={colors.primary} disabled={!!avancePaiementId} />
+                    <Text style={styles.flex1}>Depuis mon numéro ({telephoneCompte})</Text>
+                  </PressableScale>
+                )}
+                <PressableScale style={styles.radioRow} onPress={() => setPayeurAutre(true)} disabled={!!avancePaiementId}>
+                  <RadioButton value="autre" color={colors.primary} disabled={!!avancePaiementId} />
+                  <Text style={styles.flex1}>Un autre numéro Moov Money (un proche…)</Text>
+                </PressableScale>
+              </RadioButton.Group>
+              {parAutreNumero && (
+                <TextInput
+                  mode="outlined"
+                  label="Numéro Moov Money qui paie *"
+                  value={payeur}
+                  onChangeText={setPayeur}
+                  keyboardType="phone-pad"
+                  disabled={!!avancePaiementId}
+                  error={!!payeur && !payeurValide}
+                />
+              )}
+            </>
+          )}
+
+          {ficheLieu && avance === 0 && (
+            <View style={styles.montantRow}>
+              <View style={styles.flex1}>
+                <Text style={styles.montantLabel}>Rien à payer pour réserver</Text>
+                <Text style={styles.cardMetaSmall}>
+                  Consultation à régler sur place{tarifLieu > 0 ? ` (${fmtFcfa(tarifLieu)})` : ""}.
+                </Text>
+              </View>
+              <Text style={styles.montantValue}>{fmtFcfa(0)}</Text>
+            </View>
+          )}
+
+          <Text style={styles.cardMetaSmall}>
+            {avance > 0
+              ? "Annulation possible jusqu'à 2 h avant le rendez-vous ; l'avance reste alors acquise à l'établissement. Si l'établissement annule, elle vous est remboursée."
+              : "Annulation possible jusqu'à 2 h avant le rendez-vous."}
+          </Text>
+
+          {avancePaiementId ? (
+            <View style={styles.attenteBox}>
+              <ActivityIndicator color={colors.primary} />
+              <Smartphone size={28} color={colors.primary} />
+              <Text style={styles.confirmText}>
+                {parAutreNumero ? "Paiement demandé au proche" : "Validez le paiement sur votre téléphone"}
+              </Text>
+              <Text style={[styles.cardMetaSmall, { textAlign: "center" }]}>
+                Une demande de {fmtFcfa(avance)} a été envoyée au {parAutreNumero ? payeur.trim() : telephoneCompte}. Il
+                faut composer le code secret Moov Money pour l'accepter. Le créneau vous est gardé 10 minutes ; cette page se
+                met à jour toute seule.
+              </Text>
+            </View>
+          ) : (
+            <>
+              <PressableScale style={styles.checkboxRow} onPress={() => setConfirmChecked((v) => !v)}>
+                <Checkbox status={confirmChecked ? "checked" : "unchecked"} color={colors.primary} />
+                <Text style={styles.flex1}>Je confirme ce rendez-vous</Text>
+              </PressableScale>
+              <Button
+                mode="contained"
+                buttonColor={colors.primary}
+                disabled={
+                  !ficheLieu ||
+                  !confirmChecked ||
+                  reserverEtabMutation.isPending ||
+                  (avance > 0 && parAutreNumero && !payeurValide)
+                }
+                loading={reserverEtabMutation.isPending}
+                onPress={() => reserverEtabMutation.mutate()}
+              >
+                {avance > 0 ? `Réserver et payer l'avance (${fmtFcfa(avance)})` : "Confirmer le rendez-vous"}
+              </Button>
+            </>
+          )}
+        </View>
+      )}
+
+      {step === 3 && booking && !booking.etablissementId && (
         <View style={styles.card}>
           <Text style={styles.sectionLabel}>Récapitulatif</Text>
           <View style={styles.recapBox}>
@@ -477,8 +703,30 @@ export default function NouveauRdvScreen() {
         <View style={[styles.card, styles.centerCard]}>
           <CheckCircle2 size={48} color={colors.success} />
           <Text style={styles.confirmText}>
-            Votre rendez-vous est confirmé le {fmtDateHeure(booking.date)} avec {booking.professionnel}.
+            Votre rendez-vous est confirmé le {fmtDateHeure(booking.date)} avec {booking.professionnel}
+            {booking.etablissementId && booking.etablissement ? `, ${booking.etablissement}` : ""}.
           </Text>
+          {booking.etablissementId && !!booking.numero && (
+            <Text style={styles.cardMetaSmall}>Numéro de rendez-vous : {booking.numero}</Text>
+          )}
+          {booking.etablissementId && booking.avanceRequise && (
+            <View style={styles.rowGap}>
+              <Receipt size={14} color={colors.mutedForeground} />
+              <Text style={styles.cardMetaSmall}>
+                Avance de {fmtFcfa(booking.avanceXof ?? 0)} payée
+                {(booking.resteAPayerXof ?? 0) > 0
+                  ? ` · reste ${fmtFcfa(booking.resteAPayerXof ?? 0)} à payer sur place`
+                  : tarifLieu > 0
+                    ? " · rien à payer sur place"
+                    : ""}
+              </Text>
+            </View>
+          )}
+          {booking.etablissementId && !booking.avanceRequise && (
+            <Text style={styles.cardMetaSmall}>
+              Consultation à régler sur place{tarifLieu > 0 ? ` (${fmtFcfa(tarifLieu)})` : ""}.
+            </Text>
+          )}
           {receiptRef && (
             <View style={styles.rowGap}>
               <Receipt size={14} color={colors.mutedForeground} />
