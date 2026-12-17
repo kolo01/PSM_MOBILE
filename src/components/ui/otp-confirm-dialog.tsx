@@ -23,7 +23,10 @@ interface OtpConfirmDialogProps {
   verifyOnServer?: boolean;
 }
 
-/** Dialog partagé : envoie un OTP à l'ouverture, vérifie le code saisi, puis déclenche l'action. */
+/**
+ * Dialog partagé : envoie un OTP à l'ouverture, vérifie le code saisi, puis déclenche l'action.
+ * OTP coupés côté API (otpRequis false) : simple confirmation, sans code ; `onConfirmed` reçoit "".
+ */
 export function OtpConfirmDialog({
   visible,
   onDismiss,
@@ -37,14 +40,18 @@ export function OtpConfirmDialog({
   const [code, setCode] = useState("");
   const [sending, setSending] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  const [sansCode, setSansCode] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
     setCode("");
+    setSansCode(false);
     setSending(true);
     requestGenericOtp(destinataire, purpose)
       .then((res) => {
-        if (res.success) {
+        if (res.success && res.otpRequis === false) {
+          setSansCode(true);
+        } else if (res.success) {
           Toast.show({ type: "info", text1: `Code OTP envoyé par SMS au ${destinataire}` });
         } else {
           Toast.show({ type: "error", text1: res.error ?? "Échec de l'envoi du SMS" });
@@ -56,6 +63,18 @@ export function OtpConfirmDialog({
   }, [visible]);
 
   const confirm = async () => {
+    if (sansCode) {
+      setVerifying(true);
+      try {
+        await onConfirmed("");
+        onDismiss();
+      } catch (err) {
+        Toast.show({ type: "error", text1: err instanceof Error ? err.message : "Échec de l'opération" });
+      } finally {
+        setVerifying(false);
+      }
+      return;
+    }
     if (code.length !== 6) {
       Toast.show({ type: "error", text1: "Code invalide" });
       return;
@@ -83,19 +102,22 @@ export function OtpConfirmDialog({
         <Dialog.Title>{title}</Dialog.Title>
         <Dialog.Content>
           {description && <Text style={styles.description}>{description}</Text>}
-          <Text style={styles.hint}>
-            {sending ? "Envoi du code OTP par SMS…" : "Un code OTP a été envoyé par SMS."}
-          </Text>
-          <TextInput
-            mode="outlined"
-            label="Code OTP"
-            value={code}
-            onChangeText={(v) => setCode(v.replace(/\D/g, "").slice(0, 6))}
-            keyboardType="number-pad"
-            maxLength={6}
-            editable={!sending}
-            style={styles.input}
-          />
+          {sending ? (
+            <Text style={styles.hint}>Préparation…</Text>
+          ) : sansCode ? null : (
+            <>
+              <Text style={styles.hint}>Un code OTP a été envoyé par SMS.</Text>
+              <TextInput
+                mode="outlined"
+                label="Code OTP"
+                value={code}
+                onChangeText={(v) => setCode(v.replace(/\D/g, "").slice(0, 6))}
+                keyboardType="number-pad"
+                maxLength={6}
+                style={styles.input}
+              />
+            </>
+          )}
         </Dialog.Content>
         <Dialog.Actions>
           <Button onPress={onDismiss} disabled={verifying}>

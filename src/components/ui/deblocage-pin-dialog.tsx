@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Button, Dialog, Portal, Text, TextInput } from "react-native-paper";
 import Toast from "react-native-toast-message";
+import { useOtpActif } from "@/hooks/use-otp-actif";
 import { ApiError, confirmerDeblocagePin, demanderDeblocagePin } from "@/lib/api-client";
-import { colors, spacing } from "@/theme";
+import { colors, radius, spacing } from "@/theme";
 
 const SIX_CHIFFRES = /^\d{6}$/;
 const chiffres = (v: string) => v.replace(/\D/g, "").slice(0, 6);
@@ -22,6 +23,8 @@ interface DeblocagePinDialogProps {
 /**
  * Déblocage par SMS (décision du 11/11/2026) : un code est envoyé au numéro, la patiente le
  * saisit et choisit un nouveau PIN à 6 chiffres. Sert aussi de « PIN oublié ».
+ * OTP coupés côté API (OTP_ACTIF=0) : pas de SMS, la patiente est renvoyée vers le support, qui lui
+ * donne un code PIN provisoire depuis l'espace admin.
  */
 export function DeblocagePinDialog({ visible, onDismiss, telephone, bloque, onDebloque }: DeblocagePinDialogProps) {
   const [etape, setEtape] = useState<"numero" | "code">("numero");
@@ -30,6 +33,9 @@ export function DeblocagePinDialog({ visible, onDismiss, telephone, bloque, onDe
   const [nouveauPin, setNouveauPin] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [pending, setPending] = useState(false);
+  const otpActif = useOtpActif();
+  const [refusSms, setRefusSms] = useState(false);
+  const parSupport = otpActif === false || refusSms;
 
   useEffect(() => {
     if (!visible) return;
@@ -50,6 +56,11 @@ export function DeblocagePinDialog({ visible, onDismiss, telephone, bloque, onDe
       Toast.show({ type: "success", text1: "Code envoyé par SMS" });
       setEtape("code");
     } catch (err) {
+      // 403 : déblocage par SMS suspendu (OTP coupés), on affiche la marche à suivre.
+      if (err instanceof ApiError && err.status === 403) {
+        setRefusSms(true);
+        return;
+      }
       erreur(err, "Échec de l'envoi du SMS");
     } finally {
       setPending(false);
@@ -80,7 +91,20 @@ export function DeblocagePinDialog({ visible, onDismiss, telephone, bloque, onDe
       <Dialog visible={visible} onDismiss={onDismiss}>
         <Dialog.Title>{bloque ? "Compte bloqué" : "Code PIN oublié"}</Dialog.Title>
         <Dialog.Content>
-          {etape === "numero" ? (
+          {parSupport ? (
+            <>
+              <Text style={styles.hint}>
+                {bloque ? "Après 5 codes PIN erronés, votre compte est bloqué." : "Vous avez oublié votre code PIN ?"}
+              </Text>
+              <View style={styles.support}>
+                <Text style={styles.supportTitre}>Contactez le support PSM</Text>
+                <Text style={styles.supportTexte}>
+                  Le déblocage par SMS est suspendu pour le moment. Un administrateur PSM vérifie votre identité et vous
+                  donne un code PIN provisoire. À la connexion, vous choisirez votre nouveau code PIN.
+                </Text>
+              </View>
+            </>
+          ) : etape === "numero" ? (
             <>
               <Text style={styles.hint}>
                 {bloque
@@ -134,6 +158,12 @@ export function DeblocagePinDialog({ visible, onDismiss, telephone, bloque, onDe
           )}
         </Dialog.Content>
         <Dialog.Actions>
+          {parSupport ? (
+            <Button onPress={onDismiss} textColor={colors.primary}>
+              J'ai compris
+            </Button>
+          ) : (
+          <>
           <Button onPress={onDismiss} disabled={pending}>
             Annuler
           </Button>
@@ -146,6 +176,8 @@ export function DeblocagePinDialog({ visible, onDismiss, telephone, bloque, onDe
               Débloquer
             </Button>
           )}
+          </>
+          )}
         </Dialog.Actions>
       </Dialog>
     </Portal>
@@ -156,4 +188,13 @@ const styles = StyleSheet.create({
   hint: { color: colors.mutedForeground, marginBottom: spacing.sm },
   input: { marginTop: spacing.xs },
   renvoyer: { alignSelf: "flex-start", marginTop: spacing.xs },
+  support: {
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: radius.md,
+    padding: spacing.sm,
+    backgroundColor: colors.muted,
+  },
+  supportTitre: { fontWeight: "600", marginBottom: spacing.xs },
+  supportTexte: { color: colors.mutedForeground },
 });

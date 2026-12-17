@@ -12,6 +12,7 @@ import { ChangePinDialog } from "@/components/ui/change-pin-dialog";
 import { OtpConfirmDialog } from "@/components/ui/otp-confirm-dialog";
 import { Screen } from "@/components/ui/screen";
 import { Select } from "@/components/ui/select";
+import { useOtpActif } from "@/hooks/use-otp-actif";
 import { usePatient } from "@/hooks/use-patient";
 import { VILLES_CI } from "@/lib/api/annuaire";
 import {
@@ -50,6 +51,7 @@ export default function ProfilScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: currentPatient } = usePatient();
+  const otpActif = useOtpActif();
 
   const [nom, setNom] = useState("");
   const [prenom, setPrenom] = useState("");
@@ -243,7 +245,11 @@ export default function ProfilScreen() {
         onDismiss={() => setPhoneDialogOpen(false)}
         destinataire={pendingTelephone}
         title="Confirmer le nouveau numéro"
-        description={`Un code a été envoyé par SMS au ${pendingTelephone}.`}
+        description={
+          otpActif === false
+            ? `Votre numéro de connexion deviendra le ${pendingTelephone}.`
+            : `Un code a été envoyé par SMS au ${pendingTelephone}.`
+        }
         verifyOnServer
         onConfirmed={async (code) => {
           const updated = await updatePatientTelephone(currentPatient.id, pendingTelephone, code);

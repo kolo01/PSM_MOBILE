@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { ActivityIndicator, Button, Dialog, Portal, Text, TextInput } from "react-native-paper";
 import { useQuery } from "@tanstack/react-query";
+import { useOtpActif } from "@/hooks/use-otp-actif";
 import { rdvApi, type Rdv } from "@/lib/api/dossier";
 import { fmtDateHeure, fmtFcfa } from "@/lib/format";
 import { colors, radius, spacing } from "@/theme";
@@ -10,7 +11,7 @@ interface AnnulationRdvDialogProps {
   patientId: string;
   rdv: Rdv | null;
   onDismiss: () => void;
-  /** Motif saisi : la suite (confirmation par code SMS puis annulation) revient à l'écran. */
+  /** Motif saisi : la suite (confirmation, par code SMS si actif, puis annulation) revient à l'écran. */
   onContinuer: (motif: string) => void;
 }
 
@@ -22,6 +23,7 @@ interface AnnulationRdvDialogProps {
 export function AnnulationRdvDialog({ patientId, rdv, onDismiss, onContinuer }: AnnulationRdvDialogProps) {
   const [motif, setMotif] = useState("");
   useEffect(() => setMotif(""), [rdv?.id]);
+  const otpActif = useOtpActif();
 
   const { data: apercu, isLoading } = useQuery({
     queryKey: ["rdv-annulation", rdv?.id],
@@ -76,7 +78,10 @@ export function AnnulationRdvDialog({ patientId, rdv, onDismiss, onContinuer }: 
             placeholder="Empêchement, déplacement, mieux portante…"
             multiline
           />
-          <Text style={styles.meta}>Le motif est transmis au professionnel. Un code SMS vous sera demandé pour confirmer.</Text>
+          <Text style={styles.meta}>
+            Le motif est transmis au professionnel.
+            {otpActif !== false && " Un code SMS vous sera demandé pour confirmer."}
+          </Text>
         </Dialog.Content>
         <Dialog.Actions>
           <Button onPress={onDismiss}>Garder le RDV</Button>
