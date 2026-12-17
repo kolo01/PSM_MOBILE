@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { OtpConfirmDialog } from "@/components/ui/otp-confirm-dialog";
 import { Screen } from "@/components/ui/screen";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
+import { useOtpActif } from "@/hooks/use-otp-actif";
 import { usePatient } from "@/hooks/use-patient";
 import { ApiError } from "@/lib/api-client";
 import { rdvApi, type Rdv } from "@/lib/api/dossier";
@@ -28,11 +29,12 @@ const STATUT_VARIANT: Record<Rdv["statut"], "success" | "warning" | "outline"> =
 export default function RdvListScreen() {
   const router = useRouter();
   const { data: currentPatient } = usePatient();
+  const otpActif = useOtpActif();
   const patientId = currentPatient?.id ?? "";
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>("prochains");
   const [cancelTarget, setCancelTarget] = useState<Rdv | null>(null);
-  // Motif saisi : on passe à la confirmation par code SMS.
+  // Motif saisi : on passe à la confirmation (par code SMS si les OTP sont actifs).
   const [aConfirmer, setAConfirmer] = useState<{ rdv: Rdv; motif: string } | null>(null);
 
   const { data: rdvs = [], refetch, isFetching } = useQuery({
@@ -179,7 +181,11 @@ export default function RdvListScreen() {
           onDismiss={() => setAConfirmer(null)}
           destinataire={currentPatient.telephone}
           title="Confirmer l'annulation"
-          description="Un code OTP a été envoyé par SMS pour confirmer l'annulation de ce rendez-vous."
+          description={
+            otpActif === false
+              ? "Le rendez-vous sera annulé et le professionnel prévenu."
+              : "Un code OTP a été envoyé par SMS pour confirmer l'annulation de ce rendez-vous."
+          }
           onConfirmed={() => cancelMutation.mutate({ id: aConfirmer.rdv.id, motif: aConfirmer.motif })}
         />
       )}

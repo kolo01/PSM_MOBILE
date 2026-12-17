@@ -183,11 +183,19 @@ export type GenericOtpPurpose = "share" | "confirm_action";
 export function requestGenericOtp(
   destinataire: string,
   purpose: GenericOtpPurpose,
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; otpRequis?: boolean }> {
   return apiFetch("/auth/otp/request", {
     method: "POST",
     body: JSON.stringify({ destinataire, purpose }),
   });
+}
+
+/**
+ * OTP par SMS actifs côté API (OTP_ACTIF). Coupés : aucune action ne demande de code (otpRequis
+ * false dans la réponse de requestGenericOtp) et le PIN oublié passe par le support.
+ */
+export function fetchEtatOtp(): Promise<{ otpActif: boolean }> {
+  return apiFetch("/auth/otp/etat");
 }
 
 export function verifyGenericOtp(
